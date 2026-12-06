@@ -1,15 +1,38 @@
-import { NextRequest,NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { verifyTelegramInitData } from "@/lib/telegram";
-import { getAdminDb } from "@/lib/supabase";
-export const runtime="nodejs";
-export async function POST(req:NextRequest) {
- const body=await req.json().catch(()=>({}));
- const user=verifyTelegramInitData(String(body.initData||""));
- if(!user)return NextResponse.json({ok:false,error:"Open WHITE CODE from its Telegram bot to sign in."},{status:401});
- try {
-  const db=getAdminDb();
-  const {data,error}=await db.from("students").select("id,telegram_user_id,display_name,status,access_type,created_at").eq("telegram_user_id",user.id).maybeSingle();
-  if(error)throw error;
-  return NextResponse.json({ok:true,telegramUser:{id:user.id,firstName:user.first_name||"",lastName:user.last_name||"",username:user.username||"",photoUrl:user.photo_url||""},student:data});
- } catch(e) { console.error(e); return NextResponse.json({ok:false,error:"Database is not configured yet."},{status:503}); }
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const user = verifyTelegramInitData(String(body.initData || ""));
+  if (!user) {
+    return NextResponse.json({ ok: false, error: "Open WHITE CODE from its Telegram bot to sign in." }, { status: 401 });
+  }
+
+  try {
+    const student = await prisma.student.findUnique({ where: { telegramUserId: BigInt(user.id) } });
+    return NextResponse.json({
+      ok: true,
+      telegramUser: {
+        id: user.id,
+        firstName: user.first_name || "",
+        lastName: user.last_name || "",
+        username: user.username || "",
+        photoUrl: user.photo_url || ""
+      },
+      student: student ? {
+        id: student.id,
+        telegram_user_id: student.telegramUserId?.toString() ?? null,
+        display_name: student.displayName,
+        status: student.status,
+        access_type: student.accessType,
+        created_at: student.createdAt.toISOString()
+      } : null
+    });
+  } catch (error) {
+    console.error("WHITE CODE auth database error", error);
+    return NextResponse.json({ ok: false, error: "Database is not available yet." }, { status: 503 });
+  }
 }

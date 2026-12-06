@@ -4,43 +4,59 @@ WHITE CODE is a self-paced fullstack programming academy delivered as a Telegram
 
 ## Stack
 - Next.js 15 / React 19 / TypeScript
+- Neon hosted PostgreSQL
+- Prisma ORM with generated type-safe client
 - Server-side Telegram Mini Apps initData verification
-- Supabase Postgres with server-only service-role access
 - Telegram Bot API webhook for /start
-- TON checkout intentionally disabled until transaction verification is configured
+- TON checkout intentionally disabled until transaction verification is implemented
 
-## Local development
-1. Install dependencies: `npm install`
+## Database setup
+The Neon integration connected to the Vercel project provides:
+- `POSTGRES_PRISMA_URL` — pooled Prisma connection
+- `POSTGRES_URL_NON_POOLING` — direct connection used for schema synchronization
+
+The Vercel build runs:
+1. `prisma db push` to create/update the PostgreSQL schema.
+2. `prisma db seed` to insert or update the 24 starter lessons.
+3. `next build` to build the Mini App.
+
+For local development:
+1. Install dependencies: `npm install`.
 2. Copy `.env.example` to `.env.local`.
-3. Configure the required Telegram and Supabase variables.
+3. Add the two Neon connection variables from the Neon/Vercel project settings and configure Telegram variables.
 4. Run `npm run dev`.
 
-## Supabase setup
-Run `supabase/schema.sql` in the Supabase SQL Editor. It creates student, ticket, lesson, progress and order tables and seeds 24 starter lessons.
+Never commit real database URLs, Telegram tokens, webhook secrets or admin keys.
 
-Ticket redemption is atomic: it locks the ticket row, checks whether the Telegram user already has a student record, creates the student and marks the ticket as redeemed in one database transaction. A unique index on students.telegram_user_id prevents a second account for the same Telegram ID.
+## Data model
+- `students` — one academy profile per Telegram account.
+- `tickets` — hashed one-time free access codes.
+- `lessons` — published curriculum.
+- `lesson_progress` — completed lessons per student.
+- `orders` — reserved for future verified payment records.
+
+Ticket redemption is handled in a single Prisma transaction. The Telegram ID has a unique constraint, and the ticket update is conditional on it still being unused. A Telegram account can redeem only one free ticket. This identifies Telegram accounts, not individual people using multiple accounts.
 
 ## Required environment variables
+- `POSTGRES_PRISMA_URL` and `POSTGRES_URL_NON_POOLING`: provided by the Neon integration.
 - `NEXT_PUBLIC_SITE_URL`: deployed Mini App URL.
 - `NEXT_PUBLIC_BOT_USERNAME`: Telegram bot username without @.
-- `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`: Supabase credentials. Never expose the service role key to the browser.
 - `TELEGRAM_BOT_TOKEN`: token from BotFather.
 - `TELEGRAM_CHAT_ID`: private learning group ID; the bot must be an administrator with invite-link permission.
 - `TELEGRAM_WEBHOOK_SECRET`: random secret used to authenticate Telegram webhook requests.
 - `ADMIN_API_KEY`: long random key for protected admin endpoints.
 
-After setting variables, call `POST /api/telegram/setup` with `Authorization: Bearer <ADMIN_API_KEY>` to register the webhook. Then open the bot and send /start.
+After setting Telegram variables, call `POST /api/telegram/setup` with `Authorization: Bearer <ADMIN_API_KEY>` to register the webhook. Then open the bot and send /start.
 
 ## Admin
-The Mini App profile tab contains a basic ticket generator that calls the protected POST /api/admin/tickets endpoint. Keep the admin key private.
+The Mini App profile tab contains a basic ticket generator that calls the protected `POST /api/admin/tickets` endpoint. Keep the admin key private.
 
 ## Payments
-The $40 TON checkout is not active. Do not accept funds until a trusted TON indexer, exchange-rate source, unique payment memo, destination/amount verification, replay protection and tested fulfillment flow are configured. Never ask learners for seed phrases or private keys.
+The $40 TON checkout is not active. Do not accept funds until a trusted TON indexer, exchange-rate source, unique payment memo, destination/amount verification, replay protection and tested fulfillment flow are configured. Never ask learners for seed phrases or private keys. Commercial/payment setup should be handled with an adult because the project owner is under 18.
 
 ## Before launch
-- Configure a real Telegram bot, group and Supabase project.
-- Add environment variables in Vercel.
-- Run the SQL schema in Supabase.
+- Configure the Telegram bot and private learning group.
+- Add Telegram and admin environment variables in Vercel.
 - Register the Telegram webhook.
 - Test ticket redemption, duplicate-account rejection, lesson progress and invite creation.
 - Add role-based admin accounts, privacy notice, terms, support and refund policy before commercial launch.

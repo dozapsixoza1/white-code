@@ -1,16 +1,23 @@
-import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-export const runtime = "nodejs";
-export async function POST(req:Request){
- try{
-  const {code}=await req.json();
-  if(typeof code!=="string"||code.trim().length<8)return NextResponse.json({ok:false,message:"Enter a valid invitation code."},{status:400});
-  const url=process.env.NEXT_PUBLIC_SUPABASE_URL, key=process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if(!url||!key)return NextResponse.json({ok:false,message:"Ticket service is not configured yet."},{status:503});
-  const db=createClient(url,key);
-  const {data,error}=await db.rpc("redeem_ticket",{p_code:code.trim().toUpperCase()});
-  if(error){console.error(error);return NextResponse.json({ok:false,message:"Ticket could not be validated. Check the code or contact support."},{status:400});}
-  if(!data?.ok)return NextResponse.json({ok:false,message:data?.message||"This ticket is invalid or has already been used."},{status:400});
-  return NextResponse.json({ok:true,message:"Ticket accepted. Welcome to WHITE CODE.",inviteUrl:data.invite_url});
- }catch{return NextResponse.json({ok:false,message:"Invalid request."},{status:400});}
+import { NextRequest,NextResponse } from "next/server";
+import { verifyTelegramInitData } from "@/lib/telegram";
+import { getAdminDb } from "@/lib/supabase";
+export const runtime="nodejs";
+export async function POST(req:NextRequest) {
+ const body=await req.json().catch(()=>({}));
+ const user=verifyTelegramInitData(String(body.initData||""));
+ if(!user)return NextResponse.json({ok:false,message:"Open the app through the WHITE CODE Telegram bot."},{status:401});
+ const code=typeof body.code==="string"?body.code.trim().toUpperCase():"";
+ if(code.length<8||code.length>64)return NextResponse.json({ok:false,message:"Enter a valid ticket code."},{status:400});
+ try {
+  const db=getAdminDb(), displayName=[user.first_name,user.last_name].filter(Boolean).join(" ")||user.username||"WHITE CODE student";
+  const {data,error}=await db.rpc("redeem_ticket",{p_code:code,p_telegram_user_id:user.id,p_display_name:displayName});
+  if(error)throw error;
+  if(!data?.ok)return NextResponse.json({ok:false,message:data?.message||"Ticket cannot be used."},{status:409});
+  let inviteUrl:string|null=null;
+  if(process.env.TELEGRAM_BOT_TOKEN&&process.env.TELEGRAM_CHAT_ID) {
+   const res=await fetch("https://api.telegram.org/bot"+process.env.TELEGRAM_BOT_TOKEN+"/createChatInviteLink",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:process.env.TELEGRAM_CHAT_ID,member_limit:1,name:"WHITE CODE "+user.id})});
+   const payload=await res.json(); if(payload.ok)inviteUrl=payload.result.invite_link; else console.error("Telegram invite creation failed",payload);
+  }
+  return NextResponse.json({ok:true,message:"Ticket activated. Your academy access is ready.",inviteUrl,invitePending:!inviteUrl});
+ } catch(e) { console.error(e); return NextResponse.json({ok:false,message:"Ticket service is temporarily unavailable."},{status:503}); }
 }

@@ -1,16 +1,43 @@
-import { NextRequest,NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { verifyTelegramInitData } from "@/lib/telegram";
-import { getAdminDb } from "@/lib/supabase";
-export const runtime="nodejs";
-export async function GET(req:NextRequest) {
- const user=verifyTelegramInitData(req.headers.get("x-telegram-init-data")||"");
- if(!user)return NextResponse.json({ok:false},{status:401});
- try {
-  const db=getAdminDb(),{data:student,error:studentError}=await db.from("students").select("id,status").eq("telegram_user_id",user.id).maybeSingle();
-  if(studentError)throw studentError;
-  let query=db.from("lessons").select("id,module_slug,title,description,content,position,duration_minutes,is_free").eq("published",true).order("position");
-  if(!student||student.status!=="active")query=query.eq("is_free",true);
-  const {data,error}=await query;if(error)throw error;
-  return NextResponse.json({ok:true,lessons:data||[],hasAccess:!!student&&student.status==="active"});
- } catch(e) { console.error(e);return NextResponse.json({ok:false,error:"Lessons are not configured yet."},{status:503}); }
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
+
+export async function GET(req: NextRequest) {
+  const user = verifyTelegramInitData(req.headers.get("x-telegram-init-data") || "");
+  if (!user) return NextResponse.json({ ok: false }, { status: 401 });
+
+  try {
+    const student = await prisma.student.findUnique({
+      where: { telegramUserId: BigInt(user.id) },
+      select: { id: true, status: true }
+    });
+    const hasAccess = student?.status === "active";
+    const lessons = await prisma.lesson.findMany({
+      where: { published: true, ...(hasAccess ? {} : { isFree: true }) },
+      orderBy: { position: "asc" },
+      select: {
+        id: true, moduleSlug: true, title: true, description: true,
+        content: true, position: true, durationMinutes: true, isFree: true
+      }
+    });
+    return NextResponse.json({
+      ok: true,
+      lessons: lessons.map(lesson => ({
+        id: lesson.id,
+        module_slug: lesson.moduleSlug,
+        title: lesson.title,
+        description: lesson.description,
+        content: lesson.content,
+        position: lesson.position,
+        duration_minutes: lesson.durationMinutes,
+        is_free: lesson.isFree
+      })),
+      hasAccess
+    });
+  } catch (error) {
+    console.error("WHITE CODE lessons database error", error);
+    return NextResponse.json({ ok: false, error: "Lessons are not available yet." }, { status: 503 });
+  }
 }

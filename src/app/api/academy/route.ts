@@ -15,7 +15,14 @@ export async function GET(req:NextRequest){
    prisma.submission.findMany({where:{studentId:student.id},select:{id:true,assignmentId:true,content:true,status:true,feedback:true,submittedAt:true}}),
    prisma.attendance.findMany({where:{studentId:student.id},select:{id:true,sessionId:true,status:true}})
   ]);
-  const inviteUrl=student.inviteUrl || null;
+  let inviteUrl=student.inviteUrl || null;
+  if(!inviteUrl && process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID){
+   try{
+    const inviteResponse=await fetch("https://api.telegram.org/bot"+process.env.TELEGRAM_BOT_TOKEN+"/createChatInviteLink",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:process.env.TELEGRAM_CHAT_ID,member_limit:1,expire_date:Math.floor(Date.now()/1000)+604800,name:"WHITE CODE "+user.id})});
+    const inviteData=await inviteResponse.json();
+    if(inviteData.ok){inviteUrl=inviteData.result.invite_link;await prisma.student.update({where:{id:student.id},data:{inviteUrl}});}
+   }catch(e){console.error("invite link retry",e);}
+  }
   return NextResponse.json({ok:true,student:{id:student.id,status:student.status,accessType:student.accessType,joinedAt:student.joinedAt?.toISOString()||null,inviteUrl},sessions:sessions.map(x=>({...x,startsAt:x.startsAt.toISOString()})),assignments:assignments.map(x=>({...x,dueAt:x.dueAt?.toISOString()||null,createdAt:x.createdAt.toISOString()})),announcements:announcements.map(x=>({...x,createdAt:x.createdAt.toISOString()})),submissions:submissions.map(x=>({...x,submittedAt:x.submittedAt.toISOString()})),attendance});
  }catch(e){console.error("academy read",e);return NextResponse.json({ok:false},{status:503});}
 }

@@ -2,7 +2,6 @@ import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 
 export const runtime = "edge";
-export const contentType = "image/png";
 const imageSize = { width: 1200, height: 360 };
 
 const banners: Record<string, { title: string; subtitle: string; mark: string }> = {

@@ -14,7 +14,6 @@ model TelegramPreference {
   language       String   @default("en")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
   @@map("telegram_preferences")
 }
 
@@ -24,10 +23,13 @@ model Student {
   displayName     String?          @map("display_name")
   status          String           @default("active")
   accessType      String           @default("free") @map("access_type")
+  inviteUrl       String?          @map("invite_url")
+  joinedAt        DateTime?        @map("joined_at") @db.Timestamptz(6)
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   progress        LessonProgress[]
   redeemedTickets Ticket[]
-
+  submissions     Submission[]
+  attendance      Attendance[]
   @@map("students")
 }
 
@@ -40,7 +42,6 @@ model Ticket {
   redeemedAt   DateTime? @map("redeemed_at") @db.Timestamptz(6)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   redeemedBy   Student?  @relation(fields: [redeemedById], references: [id])
-
   @@index([createdAt])
   @@map("tickets")
 }
@@ -60,7 +61,6 @@ model Lesson {
   published       Boolean          @default(true)
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   progress        LessonProgress[]
-
   @@unique([moduleSlug, position])
   @@index([published, position])
   @@map("lessons")
@@ -73,9 +73,79 @@ model LessonProgress {
   completedAt DateTime @default(now()) @map("completed_at") @db.Timestamptz(6)
   student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-
   @@unique([studentId, lessonId])
   @@map("lesson_progress")
+}
+
+model Session {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String
+  titleRu     String   @default("") @map("title_ru")
+  description String   @default("")
+  descriptionRu String @default("") @map("description_ru")
+  startsAt    DateTime @map("starts_at") @db.Timestamptz(6)
+  durationMinutes Int  @default(60) @map("duration_minutes")
+  meetingUrl  String?  @map("meeting_url")
+  status      String   @default("scheduled")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  attendance  Attendance[]
+  @@index([startsAt])
+  @@map("sessions")
+}
+
+model Assignment {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String
+  titleRu     String   @default("") @map("title_ru")
+  description String
+  descriptionRu String @default("") @map("description_ru")
+  dueAt       DateTime? @map("due_at") @db.Timestamptz(6)
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  submissions Submission[]
+  @@index([published, dueAt])
+  @@map("assignments")
+}
+
+model Submission {
+  id           String   @id @default(uuid()) @db.Uuid
+  assignmentId String   @map("assignment_id") @db.Uuid
+  studentId    String   @map("student_id") @db.Uuid
+  content      String
+  attachmentUrl String? @map("attachment_url")
+  status       String   @default("submitted")
+  feedback     String   @default("")
+  submittedAt  DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt   DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@unique([assignmentId, studentId])
+  @@index([status, submittedAt])
+  @@map("submissions")
+}
+
+model Attendance {
+  id        String   @id @default(uuid()) @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  studentId String   @map("student_id") @db.Uuid
+  status    String   @default("present")
+  markedAt  DateTime @default(now()) @map("marked_at") @db.Timestamptz(6)
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@unique([sessionId, studentId])
+  @@map("attendance")
+}
+
+model Announcement {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String
+  titleRu   String   @default("") @map("title_ru")
+  body      String
+  bodyRu    String   @default("") @map("body_ru")
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([createdAt])
+  @@map("announcements")
 }
 
 model Order {
@@ -88,6 +158,5 @@ model Order {
   telegramUserId BigInt?   @map("telegram_user_id")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   paidAt         DateTime? @map("paid_at") @db.Timestamptz(6)
-
   @@map("orders")
 }

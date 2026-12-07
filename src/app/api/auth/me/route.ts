@@ -23,8 +23,15 @@ export async function POST(req: NextRequest) {
         telegram_user_id: student.telegramUserId?.toString() ?? null,
         display_name: student.displayName,
         status: student.status,
-        access_type: student.accessType,
-        created_at: student.createdAt.toISOString()
+        accessType: student.accessType,
+        joinedAt: student.joinedAt?.toISOString() || null,
+        inviteUrl: student.inviteUrl,
+        subscriptionPlan: student.subscriptionPlan,
+        subscriptionStatus: student.subscriptionStatus,
+        subscriptionEndsAt: student.subscriptionEndsAt?.toISOString() || null,
+        trialEndsAt: student.trialEndsAt?.toISOString() || null,
+        graceEndsAt: student.graceEndsAt?.toISOString() || null,
+        createdAt: student.createdAt.toISOString()
       } : null
     });
   } catch (error) {

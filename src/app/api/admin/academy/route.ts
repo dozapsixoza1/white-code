@@ -112,7 +112,7 @@ export async function POST(req:NextRequest){
     const invite=await telegramCall<any>("createChatInviteLink",{chat_id:process.env.TELEGRAM_CHAT_ID,member_limit:1,expire_date:Math.floor(Date.now()/1000)+604800,name:"WHITE CODE access"});
     if(invite.ok&&invite.result?.invite_link)inviteUrl=invite.result.invite_link;
    }
-   const item=await prisma.student.update({where:{id},data:{status:"active",accessType:plan,subscriptionPlan:plan,subscriptionStatus:"active",subscriptionEndsAt:endsAt,graceEndsAt:null,trialReminderSentAt:null,subscriptionReminderSentAt:null,inviteUrl}});
+   const item=await prisma.student.update({where:{id},data:{status:"active",accessType:plan,subscriptionPlan:plan,subscriptionStatus:student.subscriptionStatus==="active"?"active":"manual",subscriptionEndsAt:endsAt,graceEndsAt:new Date(endsAt.getTime()+12*60*60*1000),trialReminderSentAt:null,subscriptionReminderSentAt:null,inviteUrl}});
    if(student.telegramUserId)await sendTracked({kind:"manual_access_grant",dedupeKey:"manual-access:"+id+":"+endsAt.getTime(),text:"Твой доступ к WHITE CODE продлён на "+days+" дн. Тариф: "+plan.toUpperCase()+". Доступ активен до "+endsAt.toLocaleString("ru-RU",{timeZone:"Asia/Yerevan"})+".",chatId:student.telegramUserId.toString(),studentId:id,telegramUserId:student.telegramUserId});
    return NextResponse.json({ok:true,item:{id:item.id,subscriptionPlan:item.subscriptionPlan,subscriptionEndsAt:item.subscriptionEndsAt?.toISOString()||null,status:item.status}});
   }

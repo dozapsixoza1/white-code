@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     body: JSON.stringify({
       url: base.replace(/\/$/, "") + "/api/telegram/webhook",
       secret_token: secret,
-      allowed_updates: ["message", "callback_query"]
+      allowed_updates: ["message", "callback_query", "chat_member"]
     })
   }).then(r => r.json());
   if (!hook.ok) return NextResponse.json({ ok: false, error: hook.description || "Telegram webhook setup failed." }, { status: 502 });

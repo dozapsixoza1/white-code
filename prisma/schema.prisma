@@ -170,11 +170,13 @@ model Order {
   plan           String?
   amountStars    Int?      @map("amount_stars")
   currency       String?
-  paymentPayload String?   @unique @map("payment_payload")
+  paymentPayload String?   @map("payment_payload")
   invoiceUrl     String?   @map("invoice_url")
-  telegramPaymentChargeId String? @unique @map("telegram_payment_charge_id")
+  telegramPaymentChargeId String? @map("telegram_payment_charge_id")
   subscriptionPeriod Int?  @map("subscription_period")
   @@index([telegramUserId, createdAt])
+  @@index([paymentPayload])
+  @@index([telegramPaymentChargeId])
   @@map("orders")
 }
 

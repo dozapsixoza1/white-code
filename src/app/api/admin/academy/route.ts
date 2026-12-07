@@ -30,13 +30,21 @@ export async function POST(req:NextRequest){
    const title=String(b.title||"").trim(),startsAt=new Date(String(b.startsAt||""));
    if(!title||!Number.isFinite(startsAt.getTime()))return NextResponse.json({ok:false,error:"Title and valid date are required."},{status:400});
    const item=await prisma.session.create({data:{title:title.slice(0,140),titleRu:String(b.titleRu||title).slice(0,140),description:String(b.description||"").slice(0,3000),descriptionRu:String(b.descriptionRu||b.description||"").slice(0,3000),startsAt,durationMinutes:Math.max(15,Math.min(240,Number(b.durationMinutes)||60)),meetingUrl:String(b.meetingUrl||"").slice(0,500)||null}});
-   return NextResponse.json({ok:true,item});
+   if(process.env.TELEGRAM_CHAT_ID){
+    const date=startsAt.toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Yerevan"});
+    await telegramCall("sendMessage",{chat_id:process.env.TELEGRAM_CHAT_ID,text:"📅 WHITE CODE — новое живое занятие / New live class\n\n"+item.titleRu+"\n"+date+"\n"+(item.descriptionRu||item.description||"")+(item.meetingUrl?"\n"+item.meetingUrl:"")});
+   }
+   return NextResponse.json({ok:true,item:{id:item.id,title:item.title,startsAt:item.startsAt.toISOString()}});
   }
   if(action==="create-assignment"){
    const title=String(b.title||"").trim(),description=String(b.description||"").trim();
    if(!title||!description)return NextResponse.json({ok:false,error:"Title and instructions are required."},{status:400});
    const item=await prisma.assignment.create({data:{title:title.slice(0,140),titleRu:String(b.titleRu||title).slice(0,140),description:description.slice(0,5000),descriptionRu:String(b.descriptionRu||description).slice(0,5000),dueAt:b.dueAt?new Date(String(b.dueAt)):null}});
-   return NextResponse.json({ok:true,item});
+   if(process.env.TELEGRAM_CHAT_ID){
+    const due=item.dueAt?"\nСрок сдачи / Due: "+item.dueAt.toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Yerevan"}):"";
+    await telegramCall("sendMessage",{chat_id:process.env.TELEGRAM_CHAT_ID,text:"📝 WHITE CODE — новое задание / New assignment\n\n"+item.titleRu+"\n"+item.descriptionRu+due});
+   }
+   return NextResponse.json({ok:true,item:{id:item.id,title:item.title,dueAt:item.dueAt?.toISOString()||null}});
   }
   if(action==="create-announcement"){
    const title=String(b.title||"").trim(),body=String(b.body||"").trim();

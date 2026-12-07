@@ -42,10 +42,10 @@ export async function POST(req:NextRequest){
    let telegramSent=false;
    if(process.env.TELEGRAM_BOT_TOKEN&&process.env.TELEGRAM_CHAT_ID){
     try{
-     const ruText="📢 "+item.titleRu+"\\n\\n"+item.bodyRu;
-     const enText="📢 "+item.title+"\\n\\n"+item.body;
-     const text=ruText===enText?ruText:ruText+"\\n\\n──────────\\n\\n"+enText;
-     const response=await fetch("https://api.telegram.org/bot"+process.env.TELEGRAM_BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:process.env.TELEGRAM_CHAT_ID,text})});
+     const ruText="📢 "+item.titleRu+"\n\n"+item.bodyRu;
+     const enText="📢 "+item.title+"\n\n"+item.body;
+     const text=ruText===enText?ruText:ruText+"\n\n──────────\n\n"+enText;
+     const response=await fetch("https://api.telegram.org/bot"+process.env.TELEGRAM_BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:process.env.TELEGRAM_CHAT_ID,text:text.slice(0,4000)})});
      const result=await response.json();telegramSent=Boolean(result.ok);
      if(!telegramSent)console.error("WHITE CODE announcement broadcast failed",result);
     }catch(error){console.error("WHITE CODE announcement broadcast error",error);}

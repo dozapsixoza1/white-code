@@ -7,21 +7,17 @@ export const runtime = "nodejs";
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const user = verifyTelegramInitData(String(body.initData || ""));
-  if (!user) {
-    return NextResponse.json({ ok: false, error: "Open WHITE CODE from its Telegram bot to sign in." }, { status: 401 });
-  }
+  if (!user) return NextResponse.json({ ok: false, error: "Open WHITE CODE from its Telegram bot to sign in." }, { status: 401 });
 
   try {
-    const student = await prisma.student.findUnique({ where: { telegramUserId: BigInt(user.id) } });
+    const [student, preference] = await Promise.all([
+      prisma.student.findUnique({ where: { telegramUserId: BigInt(user.id) } }),
+      prisma.telegramPreference.findUnique({ where: { telegramUserId: BigInt(user.id) } })
+    ]);
     return NextResponse.json({
       ok: true,
-      telegramUser: {
-        id: user.id,
-        firstName: user.first_name || "",
-        lastName: user.last_name || "",
-        username: user.username || "",
-        photoUrl: user.photo_url || ""
-      },
+      language: preference?.language === "ru" ? "ru" : preference?.language === "en" ? "en" : null,
+      telegramUser: { id: user.id, firstName: user.first_name || "", lastName: user.last_name || "", username: user.username || "", photoUrl: user.photo_url || "" },
       student: student ? {
         id: student.id,
         telegram_user_id: student.telegramUserId?.toString() ?? null,

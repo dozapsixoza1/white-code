@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     const displayName = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.username || "WHITE CODE student";
     const codeHash = createHash("sha256").update(code).digest("hex");
 
-    await prisma.$transaction(async (tx) => {
+    const studentId = await prisma.$transaction(async (tx) => {
       const existingStudent = await tx.student.findUnique({ where: { telegramUserId: BigInt(user.id) }, select: { id: true } });
       if (existingStudent) throw new Error("TELEGRAM_ACCOUNT_ALREADY_ENROLLED");
       const ticket = await tx.ticket.findUnique({ where: { codeHash } });
@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
         data: { redeemedById: student.id, redeemedAt: new Date() }
       });
       if (updated.count !== 1) throw new Error("TICKET_INVALID_OR_USED");
+      return student.id;
     });
 
     let inviteUrl: string | null = null;
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, member_limit: 1, name: "WHITE CODE " + user.id })
       });
       const payload = await res.json();
-      if (payload.ok) inviteUrl = payload.result.invite_link;
+      if (payload.ok) { inviteUrl = payload.result.invite_link; await prisma.student.update({ where: { id: studentId }, data: { inviteUrl } }); }
       else console.error("Telegram invite creation failed", payload);
     }
 

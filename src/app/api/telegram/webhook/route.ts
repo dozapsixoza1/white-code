@@ -84,6 +84,61 @@ export async function POST(req: NextRequest) {
 
   if (!chatId || !telegramUserId || typeof message?.text !== "string") return NextResponse.json({ ok: true });
   const command = message.text.trim().split(/\s+/, 1)[0].split("@", 1)[0];
+  const adminIds=(process.env.ADMIN_TELEGRAM_IDS||"").split(",").map((x)=>x.trim()).filter(Boolean);
+  const isAdmin=adminIds.includes(String(telegramUserId));
+  const args=message.text.trim().split(/\\s+/);
+  const sendText=async(target:string|number,text:string)=>{
+    const response=await fetch(api+"sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:target,text,disable_web_page_preview:true})});
+    return response.ok;
+  };
+
+  if(command==="/whoami"){
+    await sendText(chatId,"Your Telegram ID: "+telegramUserId);
+    return NextResponse.json({ok:true});
+  }
+  if(command==="/status"){
+    const student=await prisma.student.findUnique({where:{telegramUserId:BigInt(telegramUserId)}});
+    if(!student){await sendText(chatId,"WHITE CODE: student profile not found. Open the Mini App and activate your ticket.");return NextResponse.json({ok:true});}
+    const until=student.subscriptionEndsAt||student.graceEndsAt||student.trialEndsAt;
+    await sendText(chatId,"WHITE CODE status: "+student.status+"\nAccess: "+student.accessType+"\nPlan: "+(student.subscriptionPlan||"trial")+(until?"\nAccess until: "+until.toLocaleString("en-GB",{timeZone:"Asia/Yerevan"}):""));
+    return NextResponse.json({ok:true});
+  }
+  if(command==="/help"){
+    const base="WHITE CODE commands:\n/start — open the academy\n/status — your access status\n/help — this help";
+    const adminHelp="\n\nAdmin commands:\n/broadcast text — post to the learning group\n/notify TELEGRAM_ID text — send a private message\n/stats — academy statistics\n/schedule — next live classes";
+    await sendText(chatId,base+(isAdmin?adminHelp:""));
+    return NextResponse.json({ok:true});
+  }
+  if(command==="/broadcast"||command==="/announce"){
+    if(!isAdmin){await sendText(chatId,"This command is available to academy administrators only.");return NextResponse.json({ok:true});}
+    const text=message.text.trim().replace(/^\\/\\w+(?:@\\w+)?\\s*/,"").trim();
+    if(!text||!process.env.TELEGRAM_CHAT_ID){await sendText(chatId,"Usage: /broadcast Your announcement");return NextResponse.json({ok:true});}
+    const sent=await sendText(process.env.TELEGRAM_CHAT_ID,"📢 WHITE CODE\n\n"+text);
+    await sendText(chatId,sent?"Announcement sent to the learning group.":"Telegram could not send the announcement.");
+    return NextResponse.json({ok:true});
+  }
+  if(command==="/notify"){
+    if(!isAdmin){await sendText(chatId,"This command is available to academy administrators only.");return NextResponse.json({ok:true});}
+    const target=args[1],text=message.text.trim().split(/\\s+/).slice(2).join(" ");
+    if(!target||!/^\\d{5,20}$/.test(target)||!text){await sendText(chatId,"Usage: /notify TELEGRAM_ID Message text");return NextResponse.json({ok:true});}
+    const sent=await sendText(target,"WHITE CODE\n\n"+text);
+    await sendText(chatId,sent?"Private notification sent.":"Could not send a private message. The user may not have opened the bot.");
+    return NextResponse.json({ok:true});
+  }
+  if(command==="/stats"){
+    if(!isAdmin){await sendText(chatId,"This command is available to academy administrators only.");return NextResponse.json({ok:true});}
+    const [students,active,blocked,trials,submissions,notifications]=await Promise.all([
+      prisma.student.count(),prisma.student.count({where:{status:"active"}}),prisma.student.count({where:{status:"blocked"}}),prisma.student.count({where:{subscriptionStatus:"trial"}}),prisma.submission.count({where:{status:"submitted"}}),prisma.botNotification.count({where:{status:"failed"}})
+    ]);
+    await sendText(chatId,"WHITE CODE statistics\nStudents: "+students+"\nActive: "+active+"\nBlocked: "+blocked+"\nTrial: "+trials+"\nWork awaiting review: "+submissions+"\nFailed notifications: "+notifications);
+    return NextResponse.json({ok:true});
+  }
+  if(command==="/schedule"){
+    const next=await prisma.session.findMany({where:{status:"scheduled",startsAt:{gte:new Date()}},orderBy:{startsAt:"asc"},take:5});
+    const text=next.length?next.map((s,i)=>(i+1)+". "+s.title+" — "+s.startsAt.toLocaleString("en-GB",{timeZone:"Asia/Yerevan"})).join("\\n"):"No upcoming classes have been published.";
+    await sendText(chatId,"WHITE CODE — upcoming live classes\\n"+text);
+    return NextResponse.json({ok:true});
+  }
   if (command === "/start") {
     const preference = await prisma.telegramPreference.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
     const lang = preference?.language === "ru" ? "ru" : preference?.language === "en" ? "en" : null;

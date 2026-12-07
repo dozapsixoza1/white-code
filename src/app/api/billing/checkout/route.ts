@@ -51,7 +51,6 @@ export async function POST(req: NextRequest) {
         title: config.title,
         description: config.description,
         payload,
-        provider_token: "",
         currency: "XTR",
         prices: [{ label: config.title, amount }],
         subscription_period: PERIOD

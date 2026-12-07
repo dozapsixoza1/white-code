@@ -13,18 +13,20 @@ const plans = {
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
+  const ru = body.language === "ru";
+  const fail = (en: string, rus: string, status: number) => NextResponse.json({ ok: false, error: ru ? rus : en }, { status });
   const user = verifyTelegramInitData(String(body.initData || ""));
-  if (!user) return NextResponse.json({ ok: false, error: "Open WHITE CODE inside Telegram and try again." }, { status: 401 });
+  if (!user) return fail("Open WHITE CODE inside Telegram and try again.", "Открой WHITE CODE через Telegram и попробуй ещё раз.", 401);
   const key = String(body.plan || "").toLowerCase() as keyof typeof plans;
-  if (!Object.prototype.hasOwnProperty.call(plans, key)) return NextResponse.json({ ok: false, error: "Unknown subscription plan." }, { status: 400 });
+  if (!Object.prototype.hasOwnProperty.call(plans, key)) return fail("Unknown subscription plan.", "Неизвестный тариф. Обнови приложение и попробуй снова.", 400);
   const config = plans[key];
   const amount = Number(process.env[config.env]);
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 10000) {
-    return NextResponse.json({ ok: false, error: "This plan is not available for checkout yet. The academy owner must configure its Telegram Stars price." }, { status: 503 });
+    return fail("This plan is not available for checkout yet. The academy owner must configure its Telegram Stars price.", "Покупка этого тарифа пока не настроена. Администратору нужно указать его стоимость в Telegram Stars.", 503);
   }
   const student = await prisma.student.findUnique({ where: { telegramUserId: BigInt(user.id) }, select: { id: true, subscriptionEndsAt: true } });
-  if (!student) return NextResponse.json({ ok: false, error: "Activate your academy ticket before purchasing a subscription." }, { status: 403 });
-  if (student.subscriptionEndsAt && student.subscriptionEndsAt > new Date()) return NextResponse.json({ ok: false, error: "You already have paid access. Cancel auto-renewal or wait until the current period ends before choosing another plan." }, { status: 409 });
+  if (!student) return fail("Activate your academy ticket before purchasing a subscription.", "Сначала активируй билет WHITE CODE, затем сможешь купить подписку.", 403);
+  if (student.subscriptionEndsAt && student.subscriptionEndsAt > new Date()) return fail("You already have paid access. Cancel auto-renewal or wait until the current period ends before choosing another plan.", "У тебя уже есть оплаченный доступ. Отключи автопродление или дождись окончания периода перед сменой тарифа.", 409);
 
   const payload = "wc_" + randomUUID().replace(/-/g, "");
   const order = await prisma.order.create({
@@ -65,6 +67,6 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     await prisma.order.update({ where: { id: order.id }, data: { status: "failed" } }).catch(() => {});
     console.error("WHITE CODE invoice creation failed", error);
-    return NextResponse.json({ ok: false, error: "Could not create a Telegram Stars invoice. Please try again later." }, { status: 502 });
+    return fail("Could not create a Telegram Stars invoice. Please try again later.", "Не удалось создать счёт Telegram Stars. Попробуй позже. Если ошибка повторится, сообщи администратору.", 502);
   }
 }

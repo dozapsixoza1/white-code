@@ -1,12 +1,14 @@
 import { NextRequest,NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdminRequest } from "@/lib/admin";
+import { telegramCall, sendTracked } from "@/lib/telegram-bot";
+import { randomUUID } from "node:crypto";
 export const runtime="nodejs";
 export async function GET(req:NextRequest){
  if(!isAdminRequest(req))return NextResponse.json({ok:false,error:"Admin authorization failed."},{status:401});
  try{
   const [students,sessions,assignments,submissions,announcements,tickets,counts,studentCount,submissionCount,orders]=await Promise.all([
-   prisma.student.findMany({orderBy:{createdAt:"desc"},take:250,select:{id:true,telegramUserId:true,displayName:true,status:true,accessType:true,joinedAt:true,createdAt:true,inviteUrl:true,subscriptionPlan:true,subscriptionStatus:true,subscriptionEndsAt:true}}),
+   prisma.student.findMany({orderBy:{createdAt:"desc"},take:1000,select:{id:true,telegramUserId:true,displayName:true,status:true,accessType:true,joinedAt:true,createdAt:true,inviteUrl:true,subscriptionPlan:true,subscriptionStatus:true,subscriptionEndsAt:true,trialEndsAt:true,graceEndsAt:true}}),
    prisma.session.findMany({orderBy:{startsAt:"desc"},take:60,include:{_count:{select:{attendance:true}},attendance:{select:{studentId:true,status:true}}}}),
    prisma.assignment.findMany({orderBy:{createdAt:"desc"},take:60,include:{_count:{select:{submissions:true}}}}),
    prisma.submission.findMany({orderBy:{submittedAt:"desc"},take:100,include:{student:{select:{displayName:true,telegramUserId:true}},assignment:{select:{title:true,titleRu:true}}}}),
@@ -55,8 +57,9 @@ export async function POST(req:NextRequest){
   }
   if(action==="review-submission"){
    const id=String(b.submissionId||""); if(!id)return NextResponse.json({ok:false},{status:400});
-   const item=await prisma.submission.update({where:{id},data:{status:b.status==="needs-work"?"needs-work":"reviewed",feedback:String(b.feedback||"").slice(0,3000),reviewedAt:new Date()}});
-   return NextResponse.json({ok:true,item});
+   const item=await prisma.submission.update({where:{id},data:{status:b.status==="needs-work"?"needs-work":"reviewed",feedback:String(b.feedback||"").slice(0,3000),reviewedAt:new Date()},include:{student:{select:{id:true,telegramUserId:true}},assignment:{select:{title:true,titleRu:true}}}});
+   if(item.student.telegramUserId)await sendTracked({kind:"submission_reviewed",dedupeKey:"submission-review:"+item.id+":"+item.reviewedAt!.getTime(),text:(item.status==="reviewed"?"✅ Работа принята: ":"📝 Нужно доработать: ")+(item.assignment.titleRu||item.assignment.title)+(item.feedback?"\n\nКомментарий преподавателя: "+item.feedback:""),chatId:item.student.telegramUserId.toString(),studentId:item.student.id,telegramUserId:item.student.telegramUserId});
+   return NextResponse.json({ok:true,item:{id:item.id,status:item.status}});
   }
   if(action==="mark-attendance"){
    const sessionId=String(b.sessionId||""),studentId=String(b.studentId||""),status=b.status==="absent"?"absent":"present";
@@ -66,9 +69,63 @@ export async function POST(req:NextRequest){
   }
   if(action==="update-student"){
    const id=String(b.studentId||""),status=b.status==="blocked"?"blocked":"active";
-   if(!id)return NextResponse.json({ok:false},{status:400});
-   const item=await prisma.student.update({where:{id},data:{status}});
+   if(!id)return NextResponse.json({ok:false,error:"Student ID is required."},{status:400});
+   const student=await prisma.student.findUnique({where:{id}});
+   if(!student)return NextResponse.json({ok:false,error:"Student not found."},{status:404});
+   if(student.telegramUserId&&process.env.TELEGRAM_CHAT_ID){
+    const method=status==="blocked"?"banChatMember":"unbanChatMember";
+    const tg=await telegramCall(method,{chat_id:process.env.TELEGRAM_CHAT_ID,user_id:student.telegramUserId.toString(),...(status==="blocked"?{revoke_messages:false}:{only_if_banned:true})});
+    if(!tg.ok)return NextResponse.json({ok:false,error:"Telegram group access could not be updated: "+(tg.description||"check bot permissions")},{status:502});
+   }else if(student.telegramUserId){
+    return NextResponse.json({ok:false,error:"TELEGRAM_CHAT_ID is not configured; group access was not changed."},{status:503});
+   }
+   const item=await prisma.student.update({where:{id},data:{status,accessType:status==="blocked"?"blocked":student.accessType}});
+   if(status==="active"&&student.telegramUserId&&process.env.TELEGRAM_CHAT_ID&&process.env.TELEGRAM_BOT_TOKEN){
+    const invite=await telegramCall<any>("createChatInviteLink",{chat_id:process.env.TELEGRAM_CHAT_ID,member_limit:1,expire_date:Math.floor(Date.now()/1000)+604800,name:"WHITE CODE re-entry"});
+    if(invite.ok&&invite.result?.invite_link)await prisma.student.update({where:{id},data:{inviteUrl:invite.result.invite_link}});
+    await sendTracked({kind:"access_restored",dedupeKey:"access-restored:"+id+":"+Date.now(),text:"Доступ к WHITE CODE восстановлен. Открой Mini App и используй новую ссылку для вступления в учебную группу.",chatId:student.telegramUserId.toString(),studentId:id,telegramUserId:student.telegramUserId});
+   }
    return NextResponse.json({ok:true,item:{id:item.id,status:item.status}});
+  }
+  if(action==="grant-access"){
+   const id=String(b.studentId||""),plan=["basic","pro","premium"].includes(String(b.plan))?String(b.plan):"basic";
+   const days=Math.max(1,Math.min(365,Number(b.days)||30));
+   if(!id)return NextResponse.json({ok:false,error:"Student ID is required."},{status:400});
+   const student=await prisma.student.findUnique({where:{id}});
+   if(!student)return NextResponse.json({ok:false,error:"Student not found."},{status:404});
+   if(student.status==="blocked"&&student.telegramUserId&&process.env.TELEGRAM_CHAT_ID){
+    const unban=await telegramCall("unbanChatMember",{chat_id:process.env.TELEGRAM_CHAT_ID,user_id:student.telegramUserId.toString(),only_if_banned:true});
+    if(!unban.ok)return NextResponse.json({ok:false,error:"Could not restore Telegram group access: "+(unban.description||"")},{status:502});
+   }
+   const base=student.subscriptionEndsAt&&student.subscriptionEndsAt>new Date()?student.subscriptionEndsAt:new Date();
+   const endsAt=new Date(base.getTime()+days*86400000);
+   let inviteUrl=student.inviteUrl;
+   if(student.telegramUserId&&process.env.TELEGRAM_CHAT_ID&&process.env.TELEGRAM_BOT_TOKEN){
+    const invite=await telegramCall<any>("createChatInviteLink",{chat_id:process.env.TELEGRAM_CHAT_ID,member_limit:1,expire_date:Math.floor(Date.now()/1000)+604800,name:"WHITE CODE access"});
+    if(invite.ok&&invite.result?.invite_link)inviteUrl=invite.result.invite_link;
+   }
+   const item=await prisma.student.update({where:{id},data:{status:"active",accessType:plan,subscriptionPlan:plan,subscriptionStatus:"active",subscriptionEndsAt:endsAt,graceEndsAt:null,trialReminderSentAt:null,subscriptionReminderSentAt:null,inviteUrl}});
+   if(student.telegramUserId)await sendTracked({kind:"manual_access_grant",dedupeKey:"manual-access:"+id+":"+endsAt.getTime(),text:"Твой доступ к WHITE CODE продлён на "+days+" дн. Тариф: "+plan.toUpperCase()+". Доступ активен до "+endsAt.toLocaleString("ru-RU",{timeZone:"Asia/Yerevan"})+".",chatId:student.telegramUserId.toString(),studentId:id,telegramUserId:student.telegramUserId});
+   return NextResponse.json({ok:true,item:{id:item.id,subscriptionPlan:item.subscriptionPlan,subscriptionEndsAt:item.subscriptionEndsAt?.toISOString()||null,status:item.status}});
+  }
+  if(action==="notify-student"){
+   const id=String(b.studentId||""),message=String(b.message||"").trim().slice(0,3500);
+   if(!id||!message)return NextResponse.json({ok:false,error:"Student and message are required."},{status:400});
+   const student=await prisma.student.findUnique({where:{id},select:{telegramUserId:true}});
+   if(!student?.telegramUserId)return NextResponse.json({ok:false,error:"Student has no linked Telegram account."},{status:404});
+   const sent=await sendTracked({kind:"admin_direct_message",dedupeKey:"admin-dm:"+id+":"+randomUUID(),text:message,chatId:student.telegramUserId.toString(),studentId:id,telegramUserId:student.telegramUserId});
+   if(!sent)return NextResponse.json({ok:false,error:"Telegram could not deliver the message. The student may have blocked the bot."},{status:502});
+   return NextResponse.json({ok:true});
+  }
+  if(action==="delete-assignment"){
+   const id=String(b.assignmentId||"");if(!id)return NextResponse.json({ok:false,error:"Assignment ID is required."},{status:400});
+   await prisma.assignment.delete({where:{id}});return NextResponse.json({ok:true});
+  }
+  if(action==="update-session"){
+   const id=String(b.sessionId||""),title=String(b.title||"").trim(),startsAt=new Date(String(b.startsAt||""));
+   if(!id||!title||!Number.isFinite(startsAt.getTime()))return NextResponse.json({ok:false,error:"Session, title and valid date are required."},{status:400});
+   const item=await prisma.session.update({where:{id},data:{title:title.slice(0,140),titleRu:String(b.titleRu||title).slice(0,140),description:String(b.description||"").slice(0,3000),descriptionRu:String(b.descriptionRu||b.description||"").slice(0,3000),startsAt,durationMinutes:Math.max(15,Math.min(240,Number(b.durationMinutes)||60)),meetingUrl:String(b.meetingUrl||"").slice(0,500)||null}});
+   return NextResponse.json({ok:true,item:{id:item.id,startsAt:item.startsAt.toISOString()}});
   }
   if(action==="session-status"){
    const id=String(b.sessionId||"");if(!id)return NextResponse.json({ok:false},{status:400});

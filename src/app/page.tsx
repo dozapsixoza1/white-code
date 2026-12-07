@@ -4,7 +4,7 @@ import {ArrowRight,CalendarDays,Check,CheckCircle2,ChevronRight,Code2,Globe,Hous
 
 type Lang="ru"|"en";
 type Student={id:string;status:string;accessType:string;joinedAt:string|null;inviteUrl:string|null};
-type Session={id:string;title:string;titleRu:string;description:string;descriptionRu:string;startsAt:string;durationMinutes:number;meetingUrl:string|null;status:string};
+type Session={id:string;title:string;titleRu:string;description:string;descriptionRu:string;startsAt:string;durationMinutes:number;meetingUrl:string|null;status:string;_count?:{attendance:number}};
 type Assignment={id:string;title:string;titleRu:string;description:string;descriptionRu:string;dueAt:string|null;published:boolean;_count?:{submissions:number}};
 type Submission={id:string;assignmentId:string;content:string;status:string;feedback:string;submittedAt:string;student?:{displayName:string|null;telegramUserId:string|null};assignment?:{title:string;titleRu:string}};
 type Announcement={id:string;title:string;titleRu:string;body:string;bodyRu:string;pinned:boolean;createdAt:string};

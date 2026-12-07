@@ -36,7 +36,8 @@ export async function POST(req: NextRequest) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ commands: [
       { command: "start", description: "Choose language and open WHITE CODE" },
-      { command: "help", description: "Help / Помощь" }
+      { command: "help", description: "Help / Помощь" },
+      { command: "paysupport", description: "Payment support / Поддержка оплаты" }
     ] })
   }).then(r => r.json());
 

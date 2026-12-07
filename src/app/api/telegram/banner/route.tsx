@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 export const runtime = "edge";
 export const contentType = "image/png";
-export const size = { width: 1200, height: 360 };
+const imageSize = { width: 1200, height: 360 };
 
 const banners: Record<string, { title: string; subtitle: string; mark: string }> = {
   start: { title: "BUILD IT. LIVE IT.", subtitle: "Практика, живые занятия и рост в разработке.", mark: "W" },
@@ -31,6 +31,6 @@ export async function GET(req: NextRequest) {
       <div style={{ position: "absolute", right: 145, top: 75, fontSize: 150, fontWeight: 700, color: "#f4f7fc" }}>{item.mark}</div>
       <div style={{ position: "absolute", left: 40, right: 40, bottom: 28, height: 1, background: "#dbe5f3", opacity: 0.2 }} />
     </div>,
-    { ...size }
+    imageSize
   );
 }

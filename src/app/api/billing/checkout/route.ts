@@ -16,14 +16,15 @@ export async function POST(req: NextRequest) {
   const user = verifyTelegramInitData(String(body.initData || ""));
   if (!user) return NextResponse.json({ ok: false, error: "Open WHITE CODE inside Telegram and try again." }, { status: 401 });
   const key = String(body.plan || "").toLowerCase() as keyof typeof plans;
-  if (!(key in plans)) return NextResponse.json({ ok: false, error: "Unknown subscription plan." }, { status: 400 });
+  if (!Object.prototype.hasOwnProperty.call(plans, key)) return NextResponse.json({ ok: false, error: "Unknown subscription plan." }, { status: 400 });
   const config = plans[key];
   const amount = Number(process.env[config.env]);
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 10000) {
     return NextResponse.json({ ok: false, error: "This plan is not available for checkout yet. The academy owner must configure its Telegram Stars price." }, { status: 503 });
   }
-  const student = await prisma.student.findUnique({ where: { telegramUserId: BigInt(user.id) }, select: { id: true } });
+  const student = await prisma.student.findUnique({ where: { telegramUserId: BigInt(user.id) }, select: { id: true, subscriptionEndsAt: true } });
   if (!student) return NextResponse.json({ ok: false, error: "Activate your academy ticket before purchasing a subscription." }, { status: 403 });
+  if (student.subscriptionEndsAt && student.subscriptionEndsAt > new Date()) return NextResponse.json({ ok: false, error: "You already have paid access. Cancel auto-renewal or wait until the current period ends before choosing another plan." }, { status: 409 });
 
   const payload = "wc_" + randomUUID().replace(/-/g, "");
   const order = await prisma.order.create({

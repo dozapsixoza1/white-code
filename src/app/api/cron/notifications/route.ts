@@ -17,9 +17,9 @@ export async function GET(req:NextRequest){
  if(!authorized(req))return NextResponse.json({ok:false},{status:401});
  if(!process.env.TELEGRAM_BOT_TOKEN)return NextResponse.json({ok:false,error:"Bot is not configured."},{status:503});
  const now=new Date();
- const report={trialWarnings:0,expired:0,classReminders:0,assignmentReminders:0,errors:0};
+ const report={trialWarnings:0,subscriptionWarnings:0,expired:0,classReminders:0,assignmentReminders:0,errors:0};
  const students=await prisma.student.findMany({
-  where:{status:"active",trialEndsAt:{lte:now},trialReminderSentAt:null,telegramUserId:{not:null}},
+  where:{status:"active",subscriptionStatus:"trial",trialEndsAt:{lte:now},trialReminderSentAt:null,telegramUserId:{not:null}},
   take:100,orderBy:{trialEndsAt:"asc"}
  });
  for(const s of students){
@@ -35,7 +35,24 @@ export async function GET(req:NextRequest){
   else report.errors++;
  }
 
- // Enforcement is deliberately opt-in and must remain disabled until payment confirmation is connected.
+ // Warn paid students 24 hours before their current subscription expires.
+ const renewals=await prisma.student.findMany({
+  where:{status:"active",subscriptionStatus:"active",subscriptionEndsAt:{gt:now,lte:new Date(now.getTime()+hours(24))},subscriptionReminderSentAt:null,telegramUserId:{not:null}},
+  take:100,orderBy:{subscriptionEndsAt:"asc"}
+ });
+ for(const s of renewals){
+  if(!s.telegramUserId||!s.subscriptionEndsAt)continue;
+  const name=s.displayName||"Student";
+  const stamp=s.subscriptionEndsAt.toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Yerevan"});
+  const dm="🔔 WHITE CODE — подписка "+(s.subscriptionPlan||"").toUpperCase()+" заканчивается "+stamp+". Проверь регулярное продление в Telegram Stars, чтобы не потерять доступ.";
+  const group="🔔 <b>WHITE CODE — скоро заканчивается подписка</b>\n"+mentionHtml(s.telegramUserId,name)+", доступ оплачен до <b>"+stamp+"</b>. Проверь продление в Telegram Stars.";
+  const a=await sendTracked({kind:"subscription_expiry_dm",dedupeKey:"subscription-expiry-dm:"+s.id+":"+s.subscriptionEndsAt.getTime(),text:dm,chatId:s.telegramUserId.toString(),studentId:s.id,telegramUserId:s.telegramUserId});
+  const b=groupId()?await sendTracked({kind:"subscription_expiry_group",dedupeKey:"subscription-expiry-group:"+s.id+":"+s.subscriptionEndsAt.getTime(),text:group,chatId:groupId(),studentId:s.id,telegramUserId:s.telegramUserId,parseMode:"HTML"}):false;
+  if(a||b){await prisma.student.update({where:{id:s.id},data:{subscriptionReminderSentAt:now}});report.subscriptionWarnings++;}
+  else report.errors++;
+ }
+
+ // Enforcement is deliberately opt-in until the owner enables it after testing payment and re-entry flows.
  if(process.env.SUBSCRIPTION_ENFORCEMENT_ENABLED==="true"&&groupId()){
   const due=await prisma.student.findMany({where:{status:"active",graceEndsAt:{lte:now},OR:[{subscriptionEndsAt:null},{subscriptionEndsAt:{lte:now}}]},take:100});
   for(const s of due){

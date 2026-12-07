@@ -188,7 +188,7 @@ export async function POST(req: NextRequest) {
     const text=support
       ? "WHITE CODE payment support: https://t.me/"+support.replace(/^@/,"")+"\\nInclude your Telegram ID and the order date. Never send passwords or payment codes."
       : "WHITE CODE payment support: contact the academy administrator through the official academy chat. Include your Telegram ID and order date. Never send passwords or payment codes.";
-    await sendText(chatId,text);
+    await sendPhoto(chatId,"/api/telegram/banner?name=support",text,appKeyboard(appUrl,"en"));
     return NextResponse.json({ok:true});
   }
   if(command==="/whoami"){
@@ -197,9 +197,9 @@ export async function POST(req: NextRequest) {
   }
   if(command==="/status"){
     const student=await prisma.student.findUnique({where:{telegramUserId:BigInt(telegramUserId)}});
-    if(!student){await sendText(chatId,"WHITE CODE: student profile not found. Open the Mini App and activate your ticket.");return NextResponse.json({ok:true});}
+    if(!student){await sendPhoto(chatId,"/api/telegram/banner?name=status","WHITE CODE: student profile not found. Open the Mini App and activate your ticket.",appKeyboard(appUrl,"en"));return NextResponse.json({ok:true});}
     const until=student.subscriptionEndsAt||student.graceEndsAt||student.trialEndsAt;
-    await sendText(chatId,"WHITE CODE status: "+student.status+"\nAccess: "+student.accessType+"\nPlan: "+(student.subscriptionPlan||"trial")+(until?"\nAccess until: "+until.toLocaleString("en-GB",{timeZone:"Asia/Yerevan"}):""));
+    await sendPhoto(chatId,"/api/telegram/banner?name=status","WHITE CODE status: "+student.status+"\nAccess: "+student.accessType+"\nPlan: "+(student.subscriptionPlan||"trial")+(until?"\nAccess until: "+until.toLocaleString("en-GB",{timeZone:"Asia/Yerevan"}):""),appKeyboard(appUrl,"en"));
     return NextResponse.json({ok:true});
   }
   if(command==="/help"){
@@ -242,9 +242,9 @@ export async function POST(req: NextRequest) {
     const preference = await prisma.telegramPreference.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
     const lang = preference?.language === "ru" ? "ru" : preference?.language === "en" ? "en" : null;
     const body = lang
-      ? { chat_id: chatId, text: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang) }
-      : { chat_id: chatId, text: "Choose language / Выберите язык:", reply_markup: languageKeyboard() };
-    const response = await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      ? { chat_id: chatId, photo: appUrl.replace(/\/$/,"")+"/api/telegram/banner?name=start", caption: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang) }
+      : { chat_id: chatId, photo: appUrl.replace(/\/$/,"")+"/api/telegram/banner?name=start", caption: "Choose language / Выберите язык:", reply_markup: languageKeyboard() };
+    const response = await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!response.ok) return NextResponse.json({ ok: false }, { status: 502 });
   } else if (command === "/help") {
     const preference = await prisma.telegramPreference.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);

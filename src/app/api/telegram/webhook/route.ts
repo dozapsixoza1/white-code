@@ -8,14 +8,14 @@ const messages = {
     choose: "Welcome to WHITE CODE! Choose your language to continue.",
     welcome: "WHITE CODE — Fullstack Academy\n\nLearn at your own pace, complete practical tasks and track your progress.",
     open: "OPEN WHITE CODE",
-    help: "Use OPEN WHITE CODE to access your lessons, practice and profile.",
+    help: "Use OPEN WHITE CODE to view live classes, assignments, announcements and your profile.",
     language: "Language updated."
   },
   ru: {
     choose: "Добро пожаловать в WHITE CODE! Выберите язык, чтобы продолжить.",
     welcome: "WHITE CODE — Академия Fullstack\n\nИзучайте программирование в своём темпе, выполняйте практические задания и отслеживайте прогресс.",
     open: "ОТКРЫТЬ WHITE CODE",
-    help: "Нажмите «ОТКРЫТЬ WHITE CODE», чтобы перейти к урокам, практике и профилю.",
+    help: "Нажмите «ОТКРЫТЬ WHITE CODE», чтобы открыть расписание, задания, объявления и профиль.",
     language: "Язык изменён."
   }
 } as const;

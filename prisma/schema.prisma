@@ -29,6 +29,7 @@ model Student {
   trialEndsAt     DateTime?        @map("trial_ends_at") @db.Timestamptz(6)
   graceEndsAt     DateTime?        @map("grace_ends_at") @db.Timestamptz(6)
   trialReminderSentAt DateTime?    @map("trial_reminder_sent_at") @db.Timestamptz(6)
+  subscriptionReminderSentAt DateTime? @map("subscription_reminder_sent_at") @db.Timestamptz(6)
   subscriptionPlan String?         @map("subscription_plan")
   subscriptionStatus String        @default("trial") @map("subscription_status")
   subscriptionEndsAt DateTime?     @map("subscription_ends_at") @db.Timestamptz(6)

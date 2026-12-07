@@ -268,6 +268,19 @@ export async function POST(req: NextRequest) {
     const response=await fetch(api+"sendPhoto",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:target,photo:publicAppUrl+path,caption,reply_markup})});
     return response.ok;
   };
+
+  if (command !== "/start") {
+    const acceptance = await prisma.legalAcceptance.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
+    const subscribed = await checkChannelMembership(telegramUserId);
+    if (!subscribed) {
+      await sendSubscribePrompt(chatId);
+      return NextResponse.json({ ok: true });
+    }
+    if (!acceptance || acceptance.docsVersion !== LEGAL_VERSION) {
+      await sendLegalPrompt(chatId);
+      return NextResponse.json({ ok: true });
+    }
+  }
   const sendText=async(target:string|number,text:string)=>{
     const response=await fetch(api+"sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:target,text,disable_web_page_preview:true})});
     return response.ok;
@@ -344,16 +357,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  const acceptance = await prisma.legalAcceptance.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
-  const subscribed = await checkChannelMembership(telegramUserId);
-  if (!subscribed) {
-    await sendSubscribePrompt(chatId);
-    return NextResponse.json({ ok: true });
-  }
-  if (!acceptance || acceptance.docsVersion !== LEGAL_VERSION) {
-    await sendLegalPrompt(chatId);
-    return NextResponse.json({ ok: true });
-  }
 else if (command === "/help") {
     const preference = await prisma.telegramPreference.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
     const lang = preference?.language === "ru" ? "ru" : "en";

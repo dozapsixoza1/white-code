@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
       if (!ticket || ticket.redeemedAt) throw new Error("TICKET_INVALID_OR_USED");
 
       const student = await tx.student.create({
-        data: { telegramUserId: BigInt(user.id), displayName: displayName.slice(0, 120), status: "active", accessType: "free" }
+        data: { telegramUserId: BigInt(user.id), displayName: displayName.slice(0, 120), status: "active", accessType: "trial", trialStartedAt: new Date(), trialEndsAt: new Date(Date.now() + 72 * 60 * 60 * 1000), graceEndsAt: new Date(Date.now() + 84 * 60 * 60 * 1000), subscriptionStatus: "trial" }
       });
       const updated = await tx.ticket.updateMany({
         where: { id: ticket.id, redeemedAt: null },

@@ -42,6 +42,15 @@ export async function POST(req: NextRequest) {
 
   const update = await req.json().catch(() => null);
   const api = "https://api.telegram.org/bot" + token + "/";
+  const memberUpdate = update?.chat_member;
+  if(memberUpdate?.new_chat_member?.user?.id){
+    const member=memberUpdate.new_chat_member;
+    const isMember=["member","administrator","creator"].includes(String(member.status)) || (member.status==="restricted" && member.is_member===true);
+    try{
+      await prisma.student.updateMany({where:{telegramUserId:BigInt(member.user.id)},data:{joinedAt:isMember?new Date():null}});
+    }catch(error){console.error("WHITE CODE group membership sync failed",error);}
+    return NextResponse.json({ok:true});
+  }
   const callback = update?.callback_query;
   const message = update?.message;
   const chatId = callback?.message?.chat?.id ?? message?.chat?.id;

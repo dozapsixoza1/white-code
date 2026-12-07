@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (!(key in plans)) return NextResponse.json({ ok: false, error: "Unknown subscription plan." }, { status: 400 });
   const config = plans[key];
   const amount = Number(process.env[config.env]);
-  if (!Number.isSafeInteger(amount) || amount < 1) {
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 10000) {
     return NextResponse.json({ ok: false, error: "This plan is not available for checkout yet. The academy owner must configure its Telegram Stars price." }, { status: 503 });
   }
   const student = await prisma.student.findUnique({ where: { telegramUserId: BigInt(user.id) }, select: { id: true } });

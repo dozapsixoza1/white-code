@@ -79,6 +79,54 @@ export async function POST(req: NextRequest) {
   const chatId = callback?.message?.chat?.id ?? message?.chat?.id;
   const telegramUserId = callback?.from?.id ?? message?.from?.id;
 
+  const LEGAL_VERSION = "2026-12-07-v1";
+  const legalDocs = [
+    { text: "📄 Пользовательское соглашение", url: "https://telegra.ph/Polzovatelskoe-soglashenie-WhiteCode-12-07" },
+    { text: "📑 Публичная оферта", url: "https://telegra.ph/Publichnaya-oferta-WhiteCode-12-07" },
+    { text: "🔒 Политика конфиденциальности", url: "https://telegra.ph/Politika-konfidencialnosti-WhiteCode-12-07" }
+  ];
+  const checkChannelMembership = async (userId: number | string) => {
+    try {
+      const response = await fetch(api + "getChatMember", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ chat_id: "@whitecode01", user_id: userId })
+      });
+      const result = await response.json();
+      if (!result?.ok) return false;
+      const status = String(result.result?.status || "");
+      return ["member", "administrator", "creator"].includes(status) ||
+        (status === "restricted" && result.result?.is_member === true);
+    } catch { return false; }
+  };
+  const sendSubscribePrompt = async (target: string | number) => {
+    await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+      chat_id: target,
+      text: "Добро пожаловать в WHITE CODE!\n\nДля продолжения подпишитесь на официальный канал школы, затем нажмите «Готово».",
+      reply_markup: { inline_keyboard: [
+        [{ text: "📢 Подписаться на WHITE CODE", url: "https://t.me/whitecode01" }],
+        [{ text: "✅ Готово", callback_data: "gate:check" }]
+      ] }
+    }) });
+  };
+  const sendLegalPrompt = async (target: string | number) => {
+    await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+      chat_id: target,
+      text: "Подписка подтверждена.\n\nПеред использованием WHITE CODE ознакомьтесь со всеми тремя документами ниже. Нажатие кнопки подтверждает, что вы прочитали документы и принимаете их условия.",
+      reply_markup: { inline_keyboard: [
+        [{ text: legalDocs[0].text, url: legalDocs[0].url }],
+        [{ text: legalDocs[1].text, url: legalDocs[1].url }],
+        [{ text: legalDocs[2].text, url: legalDocs[2].url }],
+        [{ text: "Прочитал(а), согласен(на)", callback_data: "gate:accept" }]
+      ] }
+    }) });
+  };
+  const sendAcademyWelcome = async (target: string | number, lang: "ru" | "en") => {
+    await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+      chat_id: target, photo: publicAppUrl + "/api/telegram/banner?name=start",
+      caption: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang)
+    }) });
+  };
+
   // Telegram Stars payment confirmation is the only source of truth for paid access.
   const payment = message?.successful_payment;
   if (payment && message?.from?.id) {
@@ -150,6 +198,43 @@ export async function POST(req: NextRequest) {
 
   if (callback && chatId && telegramUserId) {
     const data = String(callback.data || "");
+    if (data === "gate:check") {
+      const subscribed = await checkChannelMembership(telegramUserId);
+      await fetch(api + "answerCallbackQuery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+        callback_query_id: callback.id,
+        text: subscribed ? "Подписка подтверждена." : "Подписка не найдена. Сначала подпишитесь на канал.",
+        show_alert: !subscribed
+      }) });
+      if (subscribed) await sendLegalPrompt(chatId); else await sendSubscribePrompt(chatId);
+      return NextResponse.json({ ok: true });
+    }
+    if (data === "gate:accept") {
+      const subscribed = await checkChannelMembership(telegramUserId);
+      if (!subscribed) {
+        await fetch(api + "answerCallbackQuery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ callback_query_id: callback.id, text: "Сначала подпишитесь на канал.", show_alert: true }) });
+        await sendSubscribePrompt(chatId);
+        return NextResponse.json({ ok: true });
+      }
+      await prisma.legalAcceptance.upsert({
+        where: { telegramUserId: BigInt(telegramUserId) },
+        create: { telegramUserId: BigInt(telegramUserId), docsVersion: LEGAL_VERSION },
+        update: { docsVersion: LEGAL_VERSION, acceptedAt: new Date() }
+      });
+      await fetch(api + "answerCallbackQuery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ callback_query_id: callback.id, text: "Согласие сохранено." }) });
+      const pref = await prisma.telegramPreference.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
+      await sendAcademyWelcome(chatId, pref?.language === "en" ? "en" : "ru");
+      return NextResponse.json({ ok: true });
+    }
+    const acceptance = await prisma.legalAcceptance.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
+    const isSubscribed = await checkChannelMembership(telegramUserId);
+    if (!isSubscribed) {
+      await sendSubscribePrompt(chatId);
+      return NextResponse.json({ ok: true });
+    }
+    if (!acceptance || acceptance.docsVersion !== LEGAL_VERSION) {
+      await sendLegalPrompt(chatId);
+      return NextResponse.json({ ok: true });
+    }
     if (data === "language:change") {
       await fetch(api + "answerCallbackQuery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ callback_query_id: callback.id }) });
       await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, photo: publicAppUrl+"/api/telegram/banner?name=start", caption: "Choose your language / Выберите язык:", reply_markup: languageKeyboard() }) });
@@ -244,14 +329,32 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ok:true});
   }
   if (command === "/start") {
+    const acceptance = await prisma.legalAcceptance.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
+    const subscribed = await checkChannelMembership(telegramUserId);
+    if (!subscribed) {
+      await sendSubscribePrompt(chatId);
+      return NextResponse.json({ ok: true });
+    }
+    if (!acceptance || acceptance.docsVersion !== LEGAL_VERSION) {
+      await sendLegalPrompt(chatId);
+      return NextResponse.json({ ok: true });
+    }
     const preference = await prisma.telegramPreference.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
-    const lang = preference?.language === "ru" ? "ru" : preference?.language === "en" ? "en" : null;
-    const body = lang
-      ? { chat_id: chatId, photo: publicAppUrl+"/api/telegram/banner?name=start", caption: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang) }
-      : { chat_id: chatId, photo: publicAppUrl+"/api/telegram/banner?name=start", caption: "Choose language / Выберите язык:", reply_markup: languageKeyboard() };
-    const response = await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    if (!response.ok) return NextResponse.json({ ok: false }, { status: 502 });
-  } else if (command === "/help") {
+    await sendAcademyWelcome(chatId, preference?.language === "en" ? "en" : "ru");
+    return NextResponse.json({ ok: true });
+  }
+
+  const acceptance = await prisma.legalAcceptance.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
+  const subscribed = await checkChannelMembership(telegramUserId);
+  if (!subscribed) {
+    await sendSubscribePrompt(chatId);
+    return NextResponse.json({ ok: true });
+  }
+  if (!acceptance || acceptance.docsVersion !== LEGAL_VERSION) {
+    await sendLegalPrompt(chatId);
+    return NextResponse.json({ ok: true });
+  }
+else if (command === "/help") {
     const preference = await prisma.telegramPreference.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
     const lang = preference?.language === "ru" ? "ru" : "en";
     await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text: messages[lang].help, reply_markup: appKeyboard(appUrl, lang) }) });

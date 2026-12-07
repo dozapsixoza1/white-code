@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
     const lang = preference?.language === "ru" ? "ru" : preference?.language === "en" ? "en" : null;
     const body = lang
       ? { chat_id: chatId, text: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang) }
-      : { chat_id: chatId, text: messages.en.choose + "\n\n" + messages.ru.choose, reply_markup: languageKeyboard() };
+      : { chat_id: chatId, text: "Choose language / Выберите язык:", reply_markup: languageKeyboard() };
     const response = await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!response.ok) return NextResponse.json({ ok: false }, { status: 502 });
   } else if (command === "/help") {

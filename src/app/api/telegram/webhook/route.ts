@@ -179,7 +179,11 @@ export async function POST(req: NextRequest) {
   const adminIds=(process.env.ADMIN_TELEGRAM_IDS||"").split(",").map((x)=>x.trim()).filter(Boolean);
   const isAdmin=adminIds.includes(String(telegramUserId));
   const args=message.text.trim().split(/\s+/);
-  const sendPhoto=async(target:string|number,path:string,caption:string,reply_markup?:any)=>{\n    const response=await fetch(api+"sendPhoto",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:target,photo:appUrl.replace(/\\/$/,"")+path,caption,reply_markup})});\n    return response.ok;\n  };\n  const sendText=async(target:string|number,text:string)=>{
+  const sendPhoto=async(target:string|number,path:string,caption:string,reply_markup?:any)=>{
+    const response=await fetch(api+"sendPhoto",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:target,photo:publicAppUrl+path,caption,reply_markup})});
+    return response.ok;
+  };
+  const sendText=async(target:string|number,text:string)=>{
     const response=await fetch(api+"sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:target,text,disable_web_page_preview:true})});
     return response.ok;
   };

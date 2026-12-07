@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 function authorized(req: NextRequest) {
   const expected = process.env.ADMIN_API_KEY || "";
-  const supplied = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+  const supplied = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!expected || !supplied) return false;
   const a = Buffer.from(expected), b = Buffer.from(supplied);
   return a.length === b.length && timingSafeEqual(a, b);

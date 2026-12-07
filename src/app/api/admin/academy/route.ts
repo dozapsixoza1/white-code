@@ -87,7 +87,7 @@ export async function POST(req:NextRequest){
    }else if(student.telegramUserId){
     return NextResponse.json({ok:false,error:"TELEGRAM_CHAT_ID is not configured; group access was not changed."},{status:503});
    }
-   const item=await prisma.student.update({where:{id},data:{status,accessType:status==="blocked"?"blocked":student.accessType}});
+   const item=await prisma.student.update({where:{id},data:{status,accessType:status==="blocked"?"blocked":(student.subscriptionPlan||(student.subscriptionStatus==="trial"?"trial":"free"))}});
    if(status==="active"&&student.telegramUserId&&process.env.TELEGRAM_CHAT_ID&&process.env.TELEGRAM_BOT_TOKEN){
     const invite=await telegramCall<any>("createChatInviteLink",{chat_id:process.env.TELEGRAM_CHAT_ID,member_limit:1,expire_date:Math.floor(Date.now()/1000)+604800,name:"WHITE CODE re-entry"});
     if(invite.ok&&invite.result?.invite_link)await prisma.student.update({where:{id},data:{inviteUrl:invite.result.invite_link}});

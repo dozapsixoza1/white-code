@@ -104,7 +104,9 @@ export async function POST(req: NextRequest) {
         subscriptionPlan: plan,
         subscriptionStatus: "active",
         subscriptionEndsAt: paidUntil,
-        trialReminderSentAt: null
+        graceEndsAt: new Date(paidUntil.getTime() + 12 * 60 * 60 * 1000),
+        trialReminderSentAt: null,
+        subscriptionReminderSentAt: null
       } });
     });
     let inviteUrl: string | null = null;

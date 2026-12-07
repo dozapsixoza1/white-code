@@ -7,7 +7,7 @@ export async function GET(req:NextRequest){
  try{
   const [students,sessions,assignments,submissions,announcements,tickets,counts]=await Promise.all([
    prisma.student.findMany({orderBy:{createdAt:"desc"},take:250,select:{id:true,telegramUserId:true,displayName:true,status:true,accessType:true,joinedAt:true,createdAt:true,inviteUrl:true}}),
-   prisma.session.findMany({orderBy:{startsAt:"desc"},take:60,include:{_count:{select:{attendance:true}}}}),
+   prisma.session.findMany({orderBy:{startsAt:"desc"},take:60,include:{_count:{select:{attendance:true}},attendance:{select:{studentId:true,status:true}}}}),
    prisma.assignment.findMany({orderBy:{createdAt:"desc"},take:60,include:{_count:{select:{submissions:true}}}}),
    prisma.submission.findMany({orderBy:{submittedAt:"desc"},take:100,include:{student:{select:{displayName:true,telegramUserId:true}},assignment:{select:{title:true,titleRu:true}}}}),
    prisma.announcement.findMany({orderBy:{createdAt:"desc"},take:50}),

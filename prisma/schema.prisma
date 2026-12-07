@@ -8,28 +8,38 @@ datasource db {
   directUrl = env("POSTGRES_URL_NON_POOLING")
 }
 
+model TelegramPreference {
+  id             String   @id @default(uuid()) @db.Uuid
+  telegramUserId BigInt   @unique @map("telegram_user_id")
+  language       String   @default("en")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("telegram_preferences")
+}
+
 model Student {
-  id             String           @id @default(uuid()) @db.Uuid
-  telegramUserId BigInt?          @unique @map("telegram_user_id")
-  displayName    String?          @map("display_name")
-  status         String           @default("active")
-  accessType     String           @default("free") @map("access_type")
-  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  progress       LessonProgress[]
+  id              String           @id @default(uuid()) @db.Uuid
+  telegramUserId  BigInt?          @unique @map("telegram_user_id")
+  displayName     String?          @map("display_name")
+  status          String           @default("active")
+  accessType      String           @default("free") @map("access_type")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  progress        LessonProgress[]
   redeemedTickets Ticket[]
 
   @@map("students")
 }
 
 model Ticket {
-  id          String    @id @default(uuid()) @db.Uuid
-  codeHash    String    @unique @map("code_hash")
-  codeHint    String    @default("----") @map("code_hint")
-  kind        String    @default("free")
-  redeemedById String?  @map("redeemed_by") @db.Uuid
-  redeemedAt  DateTime? @map("redeemed_at") @db.Timestamptz(6)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  redeemedBy  Student?  @relation(fields: [redeemedById], references: [id])
+  id           String    @id @default(uuid()) @db.Uuid
+  codeHash     String    @unique @map("code_hash")
+  codeHint     String    @default("----") @map("code_hint")
+  kind         String    @default("free")
+  redeemedById String?   @map("redeemed_by") @db.Uuid
+  redeemedAt   DateTime? @map("redeemed_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  redeemedBy   Student?  @relation(fields: [redeemedById], references: [id])
 
   @@index([createdAt])
   @@map("tickets")
@@ -39,8 +49,11 @@ model Lesson {
   id              String           @id @default(uuid()) @db.Uuid
   moduleSlug      String           @map("module_slug")
   title           String
+  titleRu         String           @default("") @map("title_ru")
   description     String?
+  descriptionRu   String?          @map("description_ru")
   content         String           @default("")
+  contentRu       String           @default("") @map("content_ru")
   position        Int
   durationMinutes Int              @default(10) @map("duration_minutes")
   isFree          Boolean          @default(false) @map("is_free")
@@ -66,15 +79,15 @@ model LessonProgress {
 }
 
 model Order {
-  id            String    @id @default(uuid()) @db.Uuid
-  code          String    @unique
-  amountUsd     Decimal   @default(40) @map("amount_usd") @db.Decimal(10, 2)
-  amountNano    BigInt?   @map("amount_nano")
-  status        String    @default("pending")
-  txHash        String?   @unique @map("tx_hash")
-  telegramUserId BigInt?  @map("telegram_user_id")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  paidAt        DateTime? @map("paid_at") @db.Timestamptz(6)
+  id             String    @id @default(uuid()) @db.Uuid
+  code           String    @unique
+  amountUsd      Decimal   @default(40) @map("amount_usd") @db.Decimal(10, 2)
+  amountNano     BigInt?   @map("amount_nano")
+  status         String    @default("pending")
+  txHash         String?   @unique @map("tx_hash")
+  telegramUserId BigInt?   @map("telegram_user_id")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  paidAt         DateTime? @map("paid_at") @db.Timestamptz(6)
 
   @@map("orders")
 }

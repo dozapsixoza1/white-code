@@ -23,7 +23,7 @@ export async function GET(req:NextRequest){
     if(inviteData.ok){inviteUrl=inviteData.result.invite_link;await prisma.student.update({where:{id:student.id},data:{inviteUrl}});}
    }catch(e){console.error("invite link retry",e);}
   }
-  return NextResponse.json({ok:true,student:{id:student.id,status:student.status,accessType:student.accessType,joinedAt:student.joinedAt?.toISOString()||null,inviteUrl},sessions:sessions.map(x=>({...x,startsAt:x.startsAt.toISOString()})),assignments:assignments.map(x=>({...x,dueAt:x.dueAt?.toISOString()||null,createdAt:x.createdAt.toISOString()})),announcements:announcements.map(x=>({...x,createdAt:x.createdAt.toISOString()})),submissions:submissions.map(x=>({...x,submittedAt:x.submittedAt.toISOString()})),attendance});
+  return NextResponse.json({ok:true,student:{id:student.id,status:student.status,accessType:student.accessType,joinedAt:student.joinedAt?.toISOString()||null,inviteUrl,subscriptionPlan:student.subscriptionPlan,subscriptionStatus:student.subscriptionStatus,subscriptionEndsAt:student.subscriptionEndsAt?.toISOString()||null,trialEndsAt:student.trialEndsAt?.toISOString()||null,graceEndsAt:student.graceEndsAt?.toISOString()||null},sessions:sessions.map(x=>({...x,startsAt:x.startsAt.toISOString()})),assignments:assignments.map(x=>({...x,dueAt:x.dueAt?.toISOString()||null,createdAt:x.createdAt.toISOString()})),announcements:announcements.map(x=>({...x,createdAt:x.createdAt.toISOString()})),submissions:submissions.map(x=>({...x,submittedAt:x.submittedAt.toISOString()})),attendance});
  }catch(e){console.error("academy read",e);return NextResponse.json({ok:false},{status:503});}
 }
 export async function POST(req:NextRequest){

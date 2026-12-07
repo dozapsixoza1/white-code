@@ -183,6 +183,14 @@ export async function POST(req: NextRequest) {
     return response.ok;
   };
 
+  if(command==="/paysupport"){
+    const support=process.env.WHITE_CODE_SUPPORT_USERNAME;
+    const text=support
+      ? "WHITE CODE payment support: https://t.me/"+support.replace(/^@/,"")+"\\nInclude your Telegram ID and the order date. Never send passwords or payment codes."
+      : "WHITE CODE payment support: contact the academy administrator through the official academy chat. Include your Telegram ID and order date. Never send passwords or payment codes.";
+    await sendText(chatId,text);
+    return NextResponse.json({ok:true});
+  }
   if(command==="/whoami"){
     await sendText(chatId,"Your Telegram ID: "+telegramUserId);
     return NextResponse.json({ok:true});

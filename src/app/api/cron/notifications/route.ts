@@ -7,7 +7,7 @@ export const maxDuration=60;
 
 function authorized(req:NextRequest){
  const secret=process.env.CRON_SECRET||"";
- const supplied=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+ const supplied=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
  return !!secret&&secret.length>=24&&secret===supplied;
 }
 const groupId=()=>process.env.TELEGRAM_CHAT_ID||"";

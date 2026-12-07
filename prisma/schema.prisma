@@ -25,11 +25,19 @@ model Student {
   accessType      String           @default("free") @map("access_type")
   inviteUrl       String?          @map("invite_url")
   joinedAt        DateTime?        @map("joined_at") @db.Timestamptz(6)
+  trialStartedAt  DateTime?        @map("trial_started_at") @db.Timestamptz(6)
+  trialEndsAt     DateTime?        @map("trial_ends_at") @db.Timestamptz(6)
+  graceEndsAt     DateTime?        @map("grace_ends_at") @db.Timestamptz(6)
+  trialReminderSentAt DateTime?    @map("trial_reminder_sent_at") @db.Timestamptz(6)
+  subscriptionPlan String?         @map("subscription_plan")
+  subscriptionStatus String        @default("trial") @map("subscription_status")
+  subscriptionEndsAt DateTime?     @map("subscription_ends_at") @db.Timestamptz(6)
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   progress        LessonProgress[]
   redeemedTickets Ticket[]
   submissions     Submission[]
   attendance      Attendance[]
+  notifications   BotNotification[]
   @@map("students")
 }
 
@@ -159,4 +167,21 @@ model Order {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   paidAt         DateTime? @map("paid_at") @db.Timestamptz(6)
   @@map("orders")
+}
+
+
+model BotNotification {
+  id             String    @id @default(uuid()) @db.Uuid
+  studentId      String?   @map("student_id") @db.Uuid
+  telegramUserId BigInt?   @map("telegram_user_id")
+  kind           String
+  dedupeKey      String    @unique @map("dedupe_key")
+  status         String    @default("pending")
+  error          String?
+  sentAt         DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  student        Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  @@index([kind, createdAt])
+  @@index([status, createdAt])
+  @@map("bot_notifications")
 }

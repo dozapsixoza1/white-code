@@ -46,7 +46,7 @@ Ticket redemption is handled in a single Prisma transaction. The Telegram ID has
 - `TELEGRAM_WEBHOOK_SECRET`: random secret used to authenticate Telegram webhook requests.
 - `ADMIN_API_KEY`: long random key for protected admin endpoints.
 
-After setting Telegram variables, call `POST /api/telegram/setup` with `Authorization: Bearer <ADMIN_API_KEY>` to register the webhook. Then open the bot and send /start.
+After setting Telegram variables, open the Mini App, go to Profile → Administration, enter the `ADMIN_API_KEY` in the password field and tap **CONNECT TELEGRAM BOT**. This registers the webhook, bot commands and Mini App menu button without a terminal. Then open the bot and send /start.
 
 ## Admin
 The Mini App profile tab contains a basic ticket generator that calls the protected `POST /api/admin/tickets` endpoint. Keep the admin key private.

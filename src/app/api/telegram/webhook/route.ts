@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
     const payload = String(payment.invoice_payload || "");
     const chargeId = String(payment.telegram_payment_charge_id || "");
     const order = payload ? await prisma.order.findUnique({ where: { paymentPayload: payload } }) : null;
-    if (!order || order.telegramUserId !== payerId || order.currency !== "XTR" ||
+    if (!order || order.telegramUserId !== payerId || order.currency !== "XTR" || String(payment.currency) !== "XTR" ||
         Number(payment.total_amount) !== order.amountStars || !chargeId || !["pending", "paid"].includes(order.status)) {
       console.error("WHITE CODE rejected unverified Stars payment", { payerId: payerId.toString(), payload, currency: payment.currency, amount: payment.total_amount });
       await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: message.chat.id, text: "Payment could not be matched to an academy order. Please contact WHITE CODE support." }) });

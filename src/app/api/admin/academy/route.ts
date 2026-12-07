@@ -5,16 +5,18 @@ export const runtime="nodejs";
 export async function GET(req:NextRequest){
  if(!isAdminRequest(req))return NextResponse.json({ok:false,error:"Admin authorization failed."},{status:401});
  try{
-  const [students,sessions,assignments,submissions,announcements,tickets,counts]=await Promise.all([
+  const [students,sessions,assignments,submissions,announcements,tickets,counts,studentCount,submissionCount]=await Promise.all([
    prisma.student.findMany({orderBy:{createdAt:"desc"},take:250,select:{id:true,telegramUserId:true,displayName:true,status:true,accessType:true,joinedAt:true,createdAt:true,inviteUrl:true}}),
    prisma.session.findMany({orderBy:{startsAt:"desc"},take:60,include:{_count:{select:{attendance:true}},attendance:{select:{studentId:true,status:true}}}}),
    prisma.assignment.findMany({orderBy:{createdAt:"desc"},take:60,include:{_count:{select:{submissions:true}}}}),
    prisma.submission.findMany({orderBy:{submittedAt:"desc"},take:100,include:{student:{select:{displayName:true,telegramUserId:true}},assignment:{select:{title:true,titleRu:true}}}}),
    prisma.announcement.findMany({orderBy:{createdAt:"desc"},take:50}),
    prisma.ticket.count(),
-   prisma.student.groupBy({by:["status"],_count:{_all:true}})
+   prisma.student.groupBy({by:["status"],_count:{_all:true}}),
+   prisma.student.count(),
+   prisma.submission.count()
   ]);
-  return NextResponse.json({ok:true,students:students.map(s=>({...s,telegramUserId:s.telegramUserId?.toString()||null,createdAt:s.createdAt.toISOString(),joinedAt:s.joinedAt?.toISOString()||null})),sessions:sessions.map(s=>({...s,startsAt:s.startsAt.toISOString(),createdAt:s.createdAt.toISOString()})),assignments:assignments.map(a=>({...a,dueAt:a.dueAt?.toISOString()||null,createdAt:a.createdAt.toISOString()})),submissions:submissions.map(s=>({...s,submittedAt:s.submittedAt.toISOString(),reviewedAt:s.reviewedAt?.toISOString()||null,student:{...s.student,telegramUserId:s.student.telegramUserId?.toString()||null}})),announcements:announcements.map(a=>({...a,createdAt:a.createdAt.toISOString()})),stats:{students:students.length,tickets,submissions:submissions.length,active:counts.find(x=>x.status==="active")?._count._all||0}});
+  return NextResponse.json({ok:true,students:students.map(s=>({...s,telegramUserId:s.telegramUserId?.toString()||null,createdAt:s.createdAt.toISOString(),joinedAt:s.joinedAt?.toISOString()||null})),sessions:sessions.map(s=>({...s,startsAt:s.startsAt.toISOString(),createdAt:s.createdAt.toISOString()})),assignments:assignments.map(a=>({...a,dueAt:a.dueAt?.toISOString()||null,createdAt:a.createdAt.toISOString()})),submissions:submissions.map(s=>({...s,submittedAt:s.submittedAt.toISOString(),reviewedAt:s.reviewedAt?.toISOString()||null,student:{...s.student,telegramUserId:s.student.telegramUserId?.toString()||null}})),announcements:announcements.map(a=>({...a,createdAt:a.createdAt.toISOString()})),stats:{students:studentCount,tickets,submissions:submissionCount,active:counts.find(x=>x.status==="active")?._count._all||0}});
  }catch(e){console.error("admin academy read",e);return NextResponse.json({ok:false,error:"Could not load academy data."},{status:503});}
 }
 export async function POST(req:NextRequest){

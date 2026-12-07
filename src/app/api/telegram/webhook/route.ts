@@ -168,7 +168,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false }, { status: 503 });
       }
       await fetch(api + "answerCallbackQuery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ callback_query_id: callback.id, text: messages[lang].language }) });
-      await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, photo: appUrl.replace(/\\/$/,"")+"/api/telegram/banner?name=start", caption: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang) }) });
+      await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, photo: publicAppUrl+"/api/telegram/banner?name=start", caption: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang) }) });
       return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ ok: true });
@@ -247,8 +247,8 @@ export async function POST(req: NextRequest) {
     const preference = await prisma.telegramPreference.findUnique({ where: { telegramUserId: BigInt(telegramUserId) } }).catch(() => null);
     const lang = preference?.language === "ru" ? "ru" : preference?.language === "en" ? "en" : null;
     const body = lang
-      ? { chat_id: chatId, photo: appUrl.replace(/\/$/,"")+"/api/telegram/banner?name=start", caption: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang) }
-      : { chat_id: chatId, photo: appUrl.replace(/\/$/,"")+"/api/telegram/banner?name=start", caption: "Choose language / Выберите язык:", reply_markup: languageKeyboard() };
+      ? { chat_id: chatId, photo: publicAppUrl+"/api/telegram/banner?name=start", caption: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang) }
+      : { chat_id: chatId, photo: publicAppUrl+"/api/telegram/banner?name=start", caption: "Choose language / Выберите язык:", reply_markup: languageKeyboard() };
     const response = await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!response.ok) return NextResponse.json({ ok: false }, { status: 502 });
   } else if (command === "/help") {

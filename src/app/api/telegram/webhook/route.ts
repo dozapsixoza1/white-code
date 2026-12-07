@@ -42,6 +42,28 @@ export async function POST(req: NextRequest) {
 
   const update = await req.json().catch(() => null);
   const api = "https://api.telegram.org/bot" + token + "/";
+
+  // Telegram requires pre-checkout queries to be answered within 10 seconds.
+  const preCheckout = update?.pre_checkout_query;
+  if (preCheckout) {
+    const payerId = BigInt(preCheckout.from.id);
+    const payload = String(preCheckout.invoice_payload || "");
+    const order = payload ? await prisma.order.findUnique({ where: { paymentPayload: payload } }) : null;
+    const valid = !!order && order.status === "pending" && order.telegramUserId === payerId &&
+      order.currency === "XTR" && String(preCheckout.currency) === "XTR" &&
+      Number(preCheckout.total_amount) === order.amountStars;
+    await fetch(api + "answerPreCheckoutQuery", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        pre_checkout_query_id: preCheckout.id,
+        ok: valid,
+        ...(!valid ? { error_message: "This invoice is no longer valid. Please create a new order in WHITE CODE." } : {})
+      })
+    });
+    return NextResponse.json({ ok: true });
+  }
+
   const memberUpdate = update?.chat_member;
   if(memberUpdate?.new_chat_member?.user?.id){
     const member=memberUpdate.new_chat_member;

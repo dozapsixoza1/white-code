@@ -39,7 +39,18 @@ export async function POST(req:NextRequest){
    const title=String(b.title||"").trim(),body=String(b.body||"").trim();
    if(!title||!body)return NextResponse.json({ok:false,error:"Title and message are required."},{status:400});
    const item=await prisma.announcement.create({data:{title:title.slice(0,140),titleRu:String(b.titleRu||title).slice(0,140),body:body.slice(0,5000),bodyRu:String(b.bodyRu||body).slice(0,5000),pinned:Boolean(b.pinned)}});
-   return NextResponse.json({ok:true,item});
+   let telegramSent=false;
+   if(process.env.TELEGRAM_BOT_TOKEN&&process.env.TELEGRAM_CHAT_ID){
+    try{
+     const ruText="📢 "+item.titleRu+"\\n\\n"+item.bodyRu;
+     const enText="📢 "+item.title+"\\n\\n"+item.body;
+     const text=ruText===enText?ruText:ruText+"\\n\\n──────────\\n\\n"+enText;
+     const response=await fetch("https://api.telegram.org/bot"+process.env.TELEGRAM_BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:process.env.TELEGRAM_CHAT_ID,text})});
+     const result=await response.json();telegramSent=Boolean(result.ok);
+     if(!telegramSent)console.error("WHITE CODE announcement broadcast failed",result);
+    }catch(error){console.error("WHITE CODE announcement broadcast error",error);}
+   }
+   return NextResponse.json({ok:true,item,telegramSent});
   }
   if(action==="review-submission"){
    const id=String(b.submissionId||""); if(!id)return NextResponse.json({ok:false},{status:400});

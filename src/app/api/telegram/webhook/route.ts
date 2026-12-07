@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   if (preCheckout) {
     const payerId = BigInt(preCheckout.from.id);
     const payload = String(preCheckout.invoice_payload || "");
-    const order = payload ? await prisma.order.findUnique({ where: { paymentPayload: payload } }) : null;
+    const order = payload ? await prisma.order.findFirst({ where: { paymentPayload: payload } }) : null;
     const valid = !!order && order.status === "pending" && order.telegramUserId === payerId &&
       order.currency === "XTR" && String(preCheckout.currency) === "XTR" &&
       Number(preCheckout.total_amount) === order.amountStars;
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
       await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: message.chat.id, text: "Payment could not be matched to an academy order. Please contact WHITE CODE support." }) });
       return NextResponse.json({ ok: true });
     }
-    const duplicate = await prisma.order.findUnique({ where: { telegramPaymentChargeId: chargeId }, select: { id: true } });
+    const duplicate = await prisma.order.findFirst({ where: { telegramPaymentChargeId: chargeId }, select: { id: true } });
     if (duplicate) return NextResponse.json({ ok: true });
     const plan = order.plan || "basic";
     const period = order.subscriptionPeriod || 2592000;

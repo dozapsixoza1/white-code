@@ -54,6 +54,12 @@ export async function GET(req:NextRequest){
   const text="📅 <b>Напоминание о занятии WHITE CODE</b>\n"+s.titleRu+"\nНачало: "+s.startsAt.toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Yerevan"})+"\n"+(s.descriptionRu||s.description||"");
   if(await sendTracked({kind:"class_24h",dedupeKey:"class-24h:"+s.id,text,chatId:groupId(),parseMode:"HTML"}))report.classReminders++;
  }
+ const soonSessions=await prisma.session.findMany({where:{status:"scheduled",startsAt:{gte:new Date(now.getTime()+50*60*1000),lte:new Date(now.getTime()+70*60*1000)}},take:30});
+ for(const s of soonSessions){
+  if(!groupId())break;
+  const text="⏰ <b>Занятие WHITE CODE начнётся примерно через час</b>\\n"+s.titleRu+"\\nНачало: "+s.startsAt.toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Yerevan"});
+  if(await sendTracked({kind:"class_1h",dedupeKey:"class-1h:"+s.id,text,chatId:groupId(),parseMode:"HTML"}))report.classReminders++;
+ }
  const dueAssignments=await prisma.assignment.findMany({where:{published:true,dueAt:{gte:new Date(now.getTime()+hours(23)),lte:new Date(now.getTime()+hours(25))}},take:30});
  for(const a of dueAssignments){
   if(!groupId())break;

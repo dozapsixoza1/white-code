@@ -56,6 +56,73 @@ export async function POST(req: NextRequest) {
   const chatId = callback?.message?.chat?.id ?? message?.chat?.id;
   const telegramUserId = callback?.from?.id ?? message?.from?.id;
 
+  // Telegram Stars payment confirmation is the only source of truth for paid access.
+  const payment = message?.successful_payment;
+  if (payment && message?.from?.id) {
+    const payerId = BigInt(message.from.id);
+    const payload = String(payment.invoice_payload || "");
+    const chargeId = String(payment.telegram_payment_charge_id || "");
+    const order = payload ? await prisma.order.findUnique({ where: { paymentPayload: payload } }) : null;
+    if (!order || order.telegramUserId !== payerId || order.currency !== "XTR" ||
+        Number(payment.total_amount) !== order.amountStars || !chargeId || !["pending", "paid"].includes(order.status)) {
+      console.error("WHITE CODE rejected unverified Stars payment", { payerId: payerId.toString(), payload, currency: payment.currency, amount: payment.total_amount });
+      await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: message.chat.id, text: "Payment could not be matched to an academy order. Please contact WHITE CODE support." }) });
+      return NextResponse.json({ ok: true });
+    }
+    const duplicate = await prisma.order.findUnique({ where: { telegramPaymentChargeId: chargeId }, select: { id: true } });
+    if (duplicate) return NextResponse.json({ ok: true });
+    const plan = order.plan || "basic";
+    const period = order.subscriptionPeriod || 2592000;
+    const existingStudent = await prisma.student.findUnique({ where: { telegramUserId: payerId } });
+    if (!existingStudent) {
+      await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: message.chat.id, text: "Payment received, but your academy profile was not found. Contact WHITE CODE support with your Telegram ID: " + payerId.toString() }) });
+      return NextResponse.json({ ok: true });
+    }
+    const paidUntil = Number(payment.subscription_expiration_date) > 0
+      ? new Date(Number(payment.subscription_expiration_date) * 1000)
+      : new Date(Math.max(Date.now(), existingStudent.subscriptionEndsAt?.getTime() || 0) + period * 1000);
+    await prisma.$transaction(async tx => {
+      if (order.status === "pending") {
+        await tx.order.update({ where: { id: order.id }, data: { status: "paid", paidAt: new Date(), telegramPaymentChargeId: chargeId } });
+      } else {
+        await tx.order.create({ data: {
+          code: "WC-RENEW-" + chargeId.slice(0, 24),
+          amountUsd: "0.00",
+          telegramUserId: payerId,
+          status: "paid",
+          plan,
+          amountStars: Number(payment.total_amount),
+          currency: "XTR",
+          telegramPaymentChargeId: chargeId,
+          subscriptionPeriod: period,
+          paidAt: new Date()
+        } });
+      }
+      await tx.student.update({ where: { id: existingStudent.id }, data: {
+        status: "active",
+        accessType: plan,
+        subscriptionPlan: plan,
+        subscriptionStatus: "active",
+        subscriptionEndsAt: paidUntil,
+        trialReminderSentAt: null
+      } });
+    });
+    let inviteUrl: string | null = null;
+    if (process.env.TELEGRAM_CHAT_ID) {
+      await fetch(api + "unbanChatMember", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, user_id: message.from.id, only_if_banned: true }) }).catch(() => null);
+      const inviteResponse = await fetch(api + "createChatInviteLink", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, member_limit: 1, name: "WHITE CODE paid " + message.from.id }) }).catch(() => null);
+      const inviteData = inviteResponse ? await inviteResponse.json().catch(() => null) : null;
+      if (inviteData?.ok) {
+        inviteUrl = inviteData.result.invite_link;
+        await prisma.student.update({ where: { id: existingStudent.id }, data: { inviteUrl } });
+      }
+    }
+    const planLabel = plan.toUpperCase();
+    const confirmation = "WHITE CODE: payment confirmed. Your " + planLabel + " subscription is active until " + paidUntil.toLocaleString("en-GB", { timeZone: "Asia/Yerevan" }) + "." + (inviteUrl ? "\\nJoin your private academy group: " + inviteUrl : "");
+    await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: message.chat.id, text: confirmation, disable_web_page_preview: true }) }).catch(() => null);
+    return NextResponse.json({ ok: true });
+  }
+
   if (callback && chatId && telegramUserId) {
     const data = String(callback.data || "");
     if (data === "language:change") {

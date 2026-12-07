@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
 
   const update = await req.json().catch(() => null);
   const api = "https://api.telegram.org/bot" + token + "/";
+  const publicAppUrl = appUrl.endsWith("/") ? appUrl.slice(0, -1) : appUrl;
 
   // Telegram requires pre-checkout queries to be answered within 10 seconds.
   const preCheckout = update?.pre_checkout_query;
@@ -151,7 +152,7 @@ export async function POST(req: NextRequest) {
     const data = String(callback.data || "");
     if (data === "language:change") {
       await fetch(api + "answerCallbackQuery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ callback_query_id: callback.id }) });
-      await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, photo: appUrl.replace(/\\/$/,"")+"/api/telegram/banner?name=start", caption: "Choose your language / Выберите язык:", reply_markup: languageKeyboard() }) });
+      await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, photo: publicAppUrl+"/api/telegram/banner?name=start", caption: "Choose your language / Выберите язык:", reply_markup: languageKeyboard() }) });
       return NextResponse.json({ ok: true });
     }
     if (data === "language:ru" || data === "language:en") {

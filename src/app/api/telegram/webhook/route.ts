@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
   if(command==="/notify"){
     if(!isAdmin){await sendText(chatId,"This command is available to academy administrators only.");return NextResponse.json({ok:true});}
     const target=args[1],text=message.text.trim().split(/\s+/).slice(2).join(" ");
-    if(!target||!/^\\d{5,20}$/.test(target)||!text){await sendText(chatId,"Usage: /notify TELEGRAM_ID Message text");return NextResponse.json({ok:true});}
+    if(!target||!/^\d{5,20}$/.test(target)||!text){await sendText(chatId,"Usage: /notify TELEGRAM_ID Message text");return NextResponse.json({ok:true});}
     const sent=await sendText(target,"WHITE CODE\n\n"+text);
     await sendText(chatId,sent?"Private notification sent.":"Could not send a private message. The user may not have opened the bot.");
     return NextResponse.json({ok:true});
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
   if(command==="/schedule"){
     const next=await prisma.session.findMany({where:{status:"scheduled",startsAt:{gte:new Date()}},orderBy:{startsAt:"asc"},take:5});
     const text=next.length?next.map((s,i)=>(i+1)+". "+s.title+" — "+s.startsAt.toLocaleString("en-GB",{timeZone:"Asia/Yerevan"})).join("\n"):"No upcoming classes have been published.";
-    await sendText(chatId,"WHITE CODE — upcoming live classes\\n"+text);
+    await sendText(chatId,"WHITE CODE — upcoming live classes\n"+text);
     return NextResponse.json({ok:true});
   }
   if (command === "/start") {

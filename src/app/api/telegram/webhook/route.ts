@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
   const command = message.text.trim().split(/\s+/, 1)[0].split("@", 1)[0];
   const adminIds=(process.env.ADMIN_TELEGRAM_IDS||"").split(",").map((x)=>x.trim()).filter(Boolean);
   const isAdmin=adminIds.includes(String(telegramUserId));
-  const args=message.text.trim().split(/\\s+/);
+  const args=message.text.trim().split(/\s+/);
   const sendText=async(target:string|number,text:string)=>{
     const response=await fetch(api+"sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:target,text,disable_web_page_preview:true})});
     return response.ok;
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
   }
   if(command==="/broadcast"||command==="/announce"){
     if(!isAdmin){await sendText(chatId,"This command is available to academy administrators only.");return NextResponse.json({ok:true});}
-    const text=message.text.trim().replace(/^\\/\\w+(?:@\\w+)?\\s*/,"").trim();
+    const text=message.text.trim().replace(/^\/\w+(?:@\w+)?\s*/,"").trim();
     if(!text||!process.env.TELEGRAM_CHAT_ID){await sendText(chatId,"Usage: /broadcast Your announcement");return NextResponse.json({ok:true});}
     const sent=await sendText(process.env.TELEGRAM_CHAT_ID,"📢 WHITE CODE\n\n"+text);
     await sendText(chatId,sent?"Announcement sent to the learning group.":"Telegram could not send the announcement.");
@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
   }
   if(command==="/notify"){
     if(!isAdmin){await sendText(chatId,"This command is available to academy administrators only.");return NextResponse.json({ok:true});}
-    const target=args[1],text=message.text.trim().split(/\\s+/).slice(2).join(" ");
+    const target=args[1],text=message.text.trim().split(/\s+/).slice(2).join(" ");
     if(!target||!/^\\d{5,20}$/.test(target)||!text){await sendText(chatId,"Usage: /notify TELEGRAM_ID Message text");return NextResponse.json({ok:true});}
     const sent=await sendText(target,"WHITE CODE\n\n"+text);
     await sendText(chatId,sent?"Private notification sent.":"Could not send a private message. The user may not have opened the bot.");
@@ -135,7 +135,7 @@ export async function POST(req: NextRequest) {
   }
   if(command==="/schedule"){
     const next=await prisma.session.findMany({where:{status:"scheduled",startsAt:{gte:new Date()}},orderBy:{startsAt:"asc"},take:5});
-    const text=next.length?next.map((s,i)=>(i+1)+". "+s.title+" — "+s.startsAt.toLocaleString("en-GB",{timeZone:"Asia/Yerevan"})).join("\\n"):"No upcoming classes have been published.";
+    const text=next.length?next.map((s,i)=>(i+1)+". "+s.title+" — "+s.startsAt.toLocaleString("en-GB",{timeZone:"Asia/Yerevan"})).join("\n"):"No upcoming classes have been published.";
     await sendText(chatId,"WHITE CODE — upcoming live classes\\n"+text);
     return NextResponse.json({ok:true});
   }

@@ -151,7 +151,7 @@ export async function POST(req: NextRequest) {
     const data = String(callback.data || "");
     if (data === "language:change") {
       await fetch(api + "answerCallbackQuery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ callback_query_id: callback.id }) });
-      await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text: "Choose your language / Выберите язык:", reply_markup: languageKeyboard() }) });
+      await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, photo: appUrl.replace(/\\/$/,"")+"/images/white-code-home.svg", caption: "Choose your language / Выберите язык:", reply_markup: languageKeyboard() }) });
       return NextResponse.json({ ok: true });
     }
     if (data === "language:ru" || data === "language:en") {
@@ -167,7 +167,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false }, { status: 503 });
       }
       await fetch(api + "answerCallbackQuery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ callback_query_id: callback.id, text: messages[lang].language }) });
-      await fetch(api + "sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang) }) });
+      await fetch(api + "sendPhoto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chatId, photo: appUrl.replace(/\\/$/,"")+"/images/white-code-home.svg", caption: messages[lang].welcome, reply_markup: appKeyboard(appUrl, lang) }) });
       return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ ok: true });
@@ -178,7 +178,7 @@ export async function POST(req: NextRequest) {
   const adminIds=(process.env.ADMIN_TELEGRAM_IDS||"").split(",").map((x)=>x.trim()).filter(Boolean);
   const isAdmin=adminIds.includes(String(telegramUserId));
   const args=message.text.trim().split(/\s+/);
-  const sendText=async(target:string|number,text:string)=>{
+  const sendPhoto=async(target:string|number,path:string,caption:string,reply_markup?:any)=>{\n    const response=await fetch(api+"sendPhoto",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:target,photo:appUrl.replace(/\\/$/,"")+path,caption,reply_markup})});\n    return response.ok;\n  };\n  const sendText=async(target:string|number,text:string)=>{
     const response=await fetch(api+"sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:target,text,disable_web_page_preview:true})});
     return response.ok;
   };
@@ -205,7 +205,7 @@ export async function POST(req: NextRequest) {
   if(command==="/help"){
     const base="WHITE CODE commands:\n/start — open the academy\n/status — your access status\n/help — this help";
     const adminHelp="\n\nAdmin commands:\n/broadcast text — post to the learning group\n/notify TELEGRAM_ID text — send a private message\n/stats — academy statistics\n/schedule — next live classes";
-    await sendText(chatId,base+(isAdmin?adminHelp:""));
+    await sendPhoto(chatId,"/images/white-code-home.svg",base+(isAdmin?adminHelp:""),appKeyboard(appUrl,"en"));
     return NextResponse.json({ok:true});
   }
   if(command==="/broadcast"||command==="/announce"){

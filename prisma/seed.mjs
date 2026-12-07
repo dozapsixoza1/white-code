@@ -153,7 +153,8 @@ const ruLessons = [
 ];
 
 try {
-  for (const [moduleSlug,title,description,content,position,durationMinutes,isFree] of lessons) {\n    const [titleRu, descriptionRu, contentRu] = ruLessons[position - 1];
+  for (const [moduleSlug,title,description,content,position,durationMinutes,isFree] of lessons) {
+    const [titleRu, descriptionRu, contentRu] = ruLessons[position - 1];
     await prisma.lesson.upsert({
       where: { moduleSlug_position: { moduleSlug, position } },
       create: { moduleSlug,title,titleRu,description,descriptionRu,content,contentRu,position,durationMinutes,isFree,published:true },

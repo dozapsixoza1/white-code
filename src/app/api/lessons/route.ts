@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   const user = verifyTelegramInitData(req.headers.get("x-telegram-init-data") || "");
   if (!user) return NextResponse.json({ ok: false }, { status: 401 });
 
-  try {
+  const language = req.headers.get("x-white-code-language") === "ru" ? "ru" : "en";\n\n  try {
     const student = await prisma.student.findUnique({
       where: { telegramUserId: BigInt(user.id) },
       select: { id: true, status: true }

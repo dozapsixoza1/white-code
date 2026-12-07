@@ -1,0 +1,29 @@
+name: WHITE CODE notifications
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: white-code-notifications
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Run academy notification worker
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: https://white-code-wlastilinovs-projects.vercel.app
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Missing repository secret CRON_SECRET"
+            exit 1
+          fi
+          curl --fail --silent --show-error \
+            --max-time 50 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/cron/notifications"
